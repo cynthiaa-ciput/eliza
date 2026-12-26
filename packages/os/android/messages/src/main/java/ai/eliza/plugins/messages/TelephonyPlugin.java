@@ -1104,6 +1104,11 @@ public abstract class TelephonyPlugin extends Plugin {
   } catch (RuntimeException unreadable) { return 300 * 1024; }
  }
  /** The bound attachments and their exact bytes; null when a field, the size or the SHA-256 does not match. */
+ /** An attachment string field; an explicit JSON null is missing, not the word "null". */
+ static String attachmentField(JSONObject attachment, String key) {
+  Object value = attachment.opt(key);
+  return value instanceof String text ? text : null;
+ }
  private static Object[] attachments(JSArray raw) {
   if (raw == null || raw.length() > SmsSendJournal.MAX_MMS_ATTACHMENTS) return null;
   SmsSendJournal.Attachment[] bound = new SmsSendJournal.Attachment[raw.length()];
@@ -1111,7 +1116,7 @@ public abstract class TelephonyPlugin extends Plugin {
   for (int i = 0; i < bound.length; i++) {
    JSONObject a = raw.optJSONObject(i);
    if (a == null || a.length() != 5) return null;
-   String type = a.optString("contentType", null), name = a.optString("name", null), sha = a.optString("sha256", null), encoded = a.optString("data", null);
+   String type = attachmentField(a, "contentType"), name = attachmentField(a, "name"), sha = attachmentField(a, "sha256"), encoded = attachmentField(a, "data");
    Object size = a.opt("size");
    if (type == null || name == null || sha == null || encoded == null || !(size instanceof Integer) || encoded.length() > (SmsSendJournal.MAX_MMS_BYTES / 3 + 1) * 4) return null;
    try { data[i] = java.util.Base64.getDecoder().decode(encoded); } catch (IllegalArgumentException invalid) { return null; }
