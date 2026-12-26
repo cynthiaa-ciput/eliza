@@ -16,6 +16,13 @@ import org.json.JSONObject;
 public final class PasswordAutofillCompletion {
   private PasswordAutofillCompletion() {}
 
+  /** One credential field; an explicit JSON null is missing, not the word "null" offered or autofilled. */
+  static String credentialText(JSONObject item, String field) throws org.json.JSONException {
+    Object value = item.opt(field);
+    if (!(value instanceof String text)) throw new org.json.JSONException(field + " is missing");
+    return text;
+  }
+
   private static void require(PasswordAutofillSessions.Session session, BooleanSupplier permitted) {
     if (Looper.myLooper() != Looper.getMainLooper()) throw new IllegalStateException("Autofill completion requires the main thread");
     if (session == null || permitted == null || !session.valid() || !permitted.getAsBoolean() || !session.valid())
@@ -29,7 +36,7 @@ public final class PasswordAutofillCompletion {
     for (int i = 0; i < records.length(); i++) {
       JSONObject item = records.getJSONObject(i);
       if (session.request.origin.equals(item.getString("origin")))
-        choices.put(new JSONObject().put("id", item.getString("id")).put("username", item.getString("username")));
+        choices.put(new JSONObject().put("id", credentialText(item, "id")).put("username", credentialText(item, "username")));
     }
     require(session, permitted);
     return choices;
@@ -43,8 +50,8 @@ public final class PasswordAutofillCompletion {
     JSONObject item = vault.get(id);
     if (!session.request.origin.equals(item.getString("origin"))) throw new SecurityException("Autofill origin changed");
     Dataset dataset = new Dataset.Builder(presentation)
-      .setValue(session.request.username, AutofillValue.forText(item.getString("username")))
-      .setValue(session.request.password, AutofillValue.forText(item.getString("password"))).build();
+      .setValue(session.request.username, AutofillValue.forText(credentialText(item, "username")))
+      .setValue(session.request.password, AutofillValue.forText(credentialText(item, "password"))).build();
     Intent result = new Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, new FillResponse.Builder().addDataset(dataset).build());
     require(session, permitted);
     if (!PasswordAutofillSessions.claim(session)) throw new SecurityException("Autofill capability already consumed");
