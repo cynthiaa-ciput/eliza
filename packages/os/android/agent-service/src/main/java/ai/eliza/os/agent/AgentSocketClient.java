@@ -152,12 +152,13 @@ public final class AgentSocketClient {
     return new PushFailed(result.status());
   }
 
-  private static String reasonOf(byte[] body) {
+  static String reasonOf(byte[] body) {
     String text = new String(body, StandardCharsets.UTF_8);
     try {
       JSONObject parsed = new JSONObject(text);
-      String reason = parsed.optString("reason", "");
-      return reason.isEmpty() ? parsed.optString("error", text) : reason;
+      // An explicit null reason/error is absent, never the word "null".
+      String reason = parsed.isNull("reason") ? "" : parsed.optString("reason", "");
+      return reason.isEmpty() ? (parsed.isNull("error") ? text : parsed.optString("error", text)) : reason;
     } catch (JSONException notJson) {
       return text;
     }
