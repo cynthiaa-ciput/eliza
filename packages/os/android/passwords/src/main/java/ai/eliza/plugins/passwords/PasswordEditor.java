@@ -124,12 +124,19 @@ final class PasswordEditor implements Application.ActivityLifecycleCallbacks {
     surface = PasswordSurfaces.open(); // Its questions and Reload belong to this same surface.
   }
 
+  /** One entry text field; an explicit JSON null is missing, not the word "null" shown and kept as the value. */
+  static String entryText(JSONObject entry, String field) throws org.json.JSONException {
+    Object value = entry.opt(field);
+    if (!(value instanceof String text)) throw new org.json.JSONException(field + " is missing");
+    return text;
+  }
+
   /** Loads one record's metadata as the base of this edit. Discards any typed password. */
   private void show(JSONObject entry) throws Exception {
     revision = entry.optLong("revision", 0);
-    storedUsername = entry.getString("username");
+    storedUsername = entryText(entry, "username");
     storedBindings = PasswordVaultStore.bindings(entry);
-    label.setText(entry.getString("label"));
+    label.setText(entryText(entry, "label"));
     website.setText(PasswordEditorPolicy.firstWeb(storedBindings));
     username.setText(storedUsername);
     password.setText("");
