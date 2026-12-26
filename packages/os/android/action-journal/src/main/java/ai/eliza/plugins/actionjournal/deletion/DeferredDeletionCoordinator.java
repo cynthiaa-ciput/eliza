@@ -30,6 +30,11 @@ import org.json.JSONObject;
  * and keeps one instance per process. No Android types: host-tested by javac.
  */
 public final class DeferredDeletionCoordinator {
+ /** JSONObject.optString reads an explicit JSON null as the word \"null\"; absent and explicit-null fields are both no value here. */
+ static String nullableString(org.json.JSONObject data, String key, String fallback) {
+   Object value = data.opt(key);
+   return value instanceof String ? (String) value : fallback;
+ }
  /** Durable encrypted slots. Writes must commit or throw. */
  public interface Slots { String read(String slot) throws Exception; void write(String slot, String value) throws Exception; }
  /** Monotonic clock; {@code continuity} changes on reboot or when it cannot be proven. */
@@ -146,7 +151,7 @@ public final class DeferredDeletionCoordinator {
  }
 
  private static String ownerKey(JSONObject value) { return value.toString(); }
- private static boolean agentKind(JSONObject owner) { return "agent".equals(owner.optString("kind")); }
+ private static boolean agentKind(JSONObject owner) { return "agent".equals(nullableString(owner, "kind", "")); }
 
  private boolean stageOwnerCurrent(JSONObject owner) throws Exception {
   return "manual".equals(owner.getString("kind")) ? DeferredDeletionJournal.same(owner, manualOwner()) : owner.getString("reviewFence").equals(owners.reviewFence(owner.getJSONObject("identity")));
@@ -212,7 +217,7 @@ public final class DeferredDeletionCoordinator {
    JSONObject row = rows.getJSONObject(i);
    if (!"calendar".equals(row.getString("kind")) || !pendingPhase(row)) continue;
    JSONObject target = row.getJSONObject("target");
-   if (!Long.toString(source).equals(target.optString("sourceId"))) continue;
+   if (!Long.toString(source).equals(nullableString(target, "sourceId", ""))) continue;
    if (calendarDeletions.targets(target, source, event)) return true;
   }
   return false;
@@ -252,10 +257,10 @@ public final class DeferredDeletionCoordinator {
     if (acknowledged.contains("reminder:" + row.getString("id")) || !visibility.visible(new JSONObject(row.getString("owner")))) continue;
     if ("queued".equals(row.getString("phase"))) row.put("window", reminderWindow(row, time));
     pending.put(row.put("kind", "reminder"));
-   } else if (withOrigins && "deleted".equals(row.optString("phase")) && "complete".equals(row.optString("effects")) && visibility.visible(new JSONObject(row.getString("owner")))) {
+   } else if (withOrigins && "deleted".equals(nullableString(row, "phase", "")) && "complete".equals(nullableString(row, "effects", "")) && visibility.visible(new JSONObject(row.getString("owner")))) {
     String id = row.getJSONObject("target").getString("reminderId");
     JSONObject reminder = reminders.reminder(id);
-    if (reminder != null && "cancelled".equals(reminder.optString("status")) && reminder.optString("occurrenceId").equals(row.getJSONObject("target").getString("occurrenceId"))) origins.put(new JSONObject().put("kind", "reminder").put("id", id));
+    if (reminder != null && "cancelled".equals(nullableString(reminder, "status", "")) && nullableString(reminder, "occurrenceId", "").equals(row.getJSONObject("target").getString("occurrenceId"))) origins.put(new JSONObject().put("kind", "reminder").put("id", id));
    }
   }
   return new JSONObject().put("pending", pending).put("deletedNoteOrigins", origins);
@@ -273,7 +278,7 @@ public final class DeferredDeletionCoordinator {
    Boolean known = owners.get(key);
    if (known != null) return known;
    boolean result;
-   if ("manual".equals(owner.optString("kind"))) {
+   if ("manual".equals(nullableString(owner, "kind", ""))) {
     try { if (manual == null) manual = manualOwner(); result = DeferredDeletionJournal.same(owner, manual); } catch (Exception unavailable) { result = false; }
    } else result = DeferredDeletionCoordinator.this.visible(owner);
    owners.put(key, result);
@@ -281,7 +286,7 @@ public final class DeferredDeletionCoordinator {
   }
  }
 
- private static boolean pendingPhase(JSONObject row) { return PENDING.contains(row.optString("phase")); }
+ private static boolean pendingPhase(JSONObject row) { return PENDING.contains(nullableString(row, "phase", "")); }
 
  private final Object visibilityLock = new Object();
  private JSONObject visibleOwner;
@@ -396,9 +401,9 @@ public final class DeferredDeletionCoordinator {
  private boolean reconcileNeedsAgent() throws Exception {
   JSONObject time = time();
   JSONArray events = journal.list(time.getString("continuity"), time.getLong("elapsed"));
-  for (int i = 0; i < events.length(); i++) { JSONObject row = events.getJSONObject(i); if ("queued".equals(row.optString("phase")) && agentKind(row.getJSONObject("owner"))) return true; }
+  for (int i = 0; i < events.length(); i++) { JSONObject row = events.getJSONObject(i); if ("queued".equals(nullableString(row, "phase", "")) && agentKind(row.getJSONObject("owner"))) return true; }
   JSONArray rows = reminders.pendingDeletions();
-  for (int i = 0; i < rows.length(); i++) { JSONObject row = rows.getJSONObject(i); if (("queued".equals(row.optString("phase")) || "pending".equals(row.optString("effects"))) && agentKind(new JSONObject(row.getString("owner")))) return true; }
+  for (int i = 0; i < rows.length(); i++) { JSONObject row = rows.getJSONObject(i); if (("queued".equals(nullableString(row, "phase", "")) || "pending".equals(nullableString(row, "effects", ""))) && agentKind(new JSONObject(row.getString("owner")))) return true; }
   return false;
  }
 
@@ -436,7 +441,7 @@ public final class DeferredDeletionCoordinator {
       JSONObject row = rows.getJSONObject(i);
       String phase = row.getString("phase");
       if (!"queued".equals(phase)) {
-       if (!"pending".equals(row.optString("effects"))) continue;
+       if (!"pending".equals(nullableString(row, "effects", ""))) continue;
        // Settled effects are local and idempotent: a rotated session or review fence of the
        // same enrolled owner must not strand them. An unavailable owner retries with backoff.
        JSONObject owner = new JSONObject(row.getString("owner"));
