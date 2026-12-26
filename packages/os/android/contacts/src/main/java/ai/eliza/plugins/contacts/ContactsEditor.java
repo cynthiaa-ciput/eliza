@@ -564,6 +564,11 @@ public final class ContactsEditor {
    * as {@code deleted}, {@code conflict} (gone, changed or not written), {@code unknown} or, without
    * both Contacts grants, {@code permission-required}.
    */
+  /** An explicit null removal status is unknown, never the word "null". */
+  static String removalStatus(JSONObject reply) {
+    return reply.isNull("status") ? "unknown" : reply.optString("status", "unknown");
+  }
+
   public static JSObject dispatchRemoval(Context context, JSONObject staged) {
     JSObject value = new JSObject();
     boolean granted = context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -573,7 +578,7 @@ public final class ContactsEditor {
     else {
       try {
         if (staged == null || staged.length() != 2) throw new IllegalArgumentException("Staged contact required");
-        status = new ContactsEditor(context).remove(staged.getString("id"), staged.getString("version")).optString("status", "unknown");
+        status = removalStatus(new ContactsEditor(context).remove(staged.getString("id"), staged.getString("version")));
       } catch (org.json.JSONException | IllegalArgumentException invalid) {
         status = "failed";
       }

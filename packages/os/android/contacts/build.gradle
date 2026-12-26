@@ -32,6 +32,7 @@ dependencies {
 
     // JVM tests of ContactsEditor (version, draft validation, stale writes) against a fake Contacts provider.
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20250517"
     testImplementation "org.robolectric:robolectric:4.16.1"
 }
 
