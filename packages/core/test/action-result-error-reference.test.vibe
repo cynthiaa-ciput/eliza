@@ -1,0 +1,18 @@
+// spec/core/protocols.md, "Story: Share canonical values across hosts and plugins"
+import { assert, it } from "@effect/vitest"
+import { trimActionResultForPromptState } from "../src/utils/action-results.vibe"
+
+it('An action result error reference is labelled as the full error, and trimming twice does not duplicate references (spec/core/protocols.md, "Story: Share canonical values across hosts and plugins")', () => {
+  const once = trimActionResultForPromptState({
+    success: false,
+    text: "partial",
+    error: "boom",
+    data: { fullOutputPath: "/tmp/out.log", fullErrorPath: "/tmp/err.log" },
+  })
+  assert.strictEqual(once.text, "partial\n\nFull output: /tmp/out.log")
+  assert.strictEqual(once.error, "boom\n\nFull error: /tmp/err.log")
+
+  const twice = trimActionResultForPromptState(once)
+  assert.strictEqual(twice.text, once.text)
+  assert.strictEqual(twice.error, once.error)
+})
