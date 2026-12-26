@@ -21,6 +21,12 @@ public final class NativeNotificationWire {
             item.remove("deepLink");
         return item;
     }
+    /** The withdrawal epoch; an explicit JSON null is no epoch, not an epoch named "null". */
+    static String epoch(JSONObject notice) {
+        Object value = notice.opt("nativeEpoch");
+        return value instanceof String text ? text : null;
+    }
+
     public record Withdrawal(String id, String nativeEpoch) {}
 
     public static Withdrawal withdrawal(String frame) throws Exception {
@@ -35,7 +41,7 @@ public final class NativeNotificationWire {
         boolean ended = removed || (notice.has("readAt") && !notice.isNull("readAt"));
         String id = notice.getString("id");
         if (!id.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) throw new IllegalArgumentException("Invalid notification id");
-        String epoch = notice.optString("nativeEpoch", null);
+        String epoch = epoch(notice);
         if (epoch != null && !epoch.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) throw new IllegalArgumentException("Invalid notification epoch");
         return ended && (epoch != null || removed)
             ? new Withdrawal(id.toLowerCase(java.util.Locale.ROOT), epoch == null ? null : epoch.toLowerCase(java.util.Locale.ROOT)) : null;
