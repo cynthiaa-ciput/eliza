@@ -25,6 +25,11 @@ import org.json.JSONTokener;
  * no bypass.
  */
 public final class BrowserReviewedReading {
+ /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+ static String nullableCallString(org.json.JSONObject data, String key) {
+  Object value = data.opt(key);
+  return value instanceof String ? (String) value : null;
+ }
  private final android.app.Activity activity;
  private final Consumer<String> cancelSpeech;
  private final boolean allowLoopback;
@@ -41,8 +46,8 @@ public final class BrowserReviewedReading {
  public BrowserReviewedReading(android.app.Activity activity,Consumer<String> cancelSpeech,boolean allowLoopback){this.activity=activity;this.cancelSpeech=cancelSpeech;this.allowLoopback=allowLoopback;}
  /** The speech route, owner and session a reading is bound to, or an exception when invalid. */
  String binding(PluginCall call)throws Exception{
-  String origin=call.getString("origin"),owner=call.getString("ownerId"),session=call.getString("sessionId");Long expires=call.getLong("expiresAt");
-  if("device".equals(call.getString("execution"))){
+  String origin=nullableCallString(call.getData(),"origin"),owner=nullableCallString(call.getData(),"ownerId"),session=nullableCallString(call.getData(),"sessionId");Long expires=call.getLong("expiresAt");
+  if("device".equals(nullableCallString(call.getData(),"execution"))){
    if(origin!=null||owner==null||owner.isBlank()||owner.length()>256||session==null||session.isBlank()||session.length()>256||expires==null||expires<=System.currentTimeMillis()||expires>System.currentTimeMillis()+120000)throw new IllegalArgumentException();
    return new JSONObject().put("execution","device").put("owner",owner).put("session",session).put("expires",expires).toString();
   }
@@ -78,10 +83,10 @@ public final class BrowserReviewedReading {
     String extracted=result.getString("text");if(extracted.isBlank()||extracted.length()>BrowserPageReading.MAX_EXCERPT)throw new IllegalStateException();text=extracted;token=UUID.randomUUID().toString();
     String source=android.net.Uri.parse(web.getUrl()).getHost();
     // On-device speech: nothing leaves the phone and the menu tap is the request, so the token is issued without a review.
-    if(!question&&"device".equals(call.getString("execution"))){if(!valid())throw new IllegalStateException();approved=true;PluginCall accepted=pending;pending=null;JSObject response=new JSObject();response.put("readingToken",token);accepted.resolve(response);return;}
+    if(!question&&"device".equals(nullableCallString(call.getData(),"execution"))){if(!valid())throw new IllegalStateException();approved=true;PluginCall accepted=pending;pending=null;JSObject response=new JSObject();response.put("readingToken",token);accepted.resolve(response);return;}
     boolean truncated=Boolean.TRUE.equals(result.opt("truncated"));
     TextView preview=new TextView(activity);
-    preview.setText(question?"Source: "+source+"\n\nReview question opens this excerpt in the editor. Nothing is shared until you tap Send."+(truncated?"\n\nExcerpt shortened.":"")+"\n\n"+text:"Source: "+source+"\nSpeech: "+call.getString("origin")+"\n\nRead with selected agent sends exactly the following text for speech.\n"+text.length()+" characters"+(truncated?" (truncated; no further text will be sent)":"")+"\n\n"+text);
+    preview.setText(question?"Source: "+source+"\n\nReview question opens this excerpt in the editor. Nothing is shared until you tap Send."+(truncated?"\n\nExcerpt shortened.":"")+"\n\n"+text:"Source: "+source+"\nSpeech: "+nullableCallString(call.getData(),"origin")+"\n\nRead with selected agent sends exactly the following text for speech.\n"+text.length()+" characters"+(truncated?" (truncated; no further text will be sent)":"")+"\n\n"+text);
     preview.setTextIsSelectable(true);int padding=(int)(20*activity.getResources().getDisplayMetrics().density);preview.setPadding(padding,padding,padding,padding);
     ScrollView scroll=new ScrollView(activity);scroll.addView(preview);
     dialog=new AlertDialog.Builder(activity).setTitle(question?"Ask about this page?":"Read this page aloud?").setView(scroll).setNegativeButton("Cancel",(d,w)->cancel()).setPositiveButton(question?"Review question":"Read with selected agent",(d,w)->{
@@ -97,11 +102,11 @@ public final class BrowserReviewedReading {
  private boolean valid(){return current!=null&&current.getAsBoolean()&&System.currentTimeMillis()<expires;}
  /** Releases the approved text once to the bound speech request; later calls fail. */
  public String consume(PluginCall call)throws Exception{
-  if(!approved||!valid()||!Objects.equals(token,call.getString("readingToken"))||!Objects.equals(binding,binding(call)))throw new IllegalStateException("Reading approval expired");
-  requestId=call.getString("requestId");if(requestId==null||requestId.isBlank()||requestId.length()>256)throw new IllegalArgumentException();approved=false;token=null;String result=text;text=null;
+  if(!approved||!valid()||!Objects.equals(token,nullableCallString(call.getData(),"readingToken"))||!Objects.equals(binding,binding(call)))throw new IllegalStateException("Reading approval expired");
+  requestId=nullableCallString(call.getData(),"requestId");if(requestId==null||requestId.isBlank()||requestId.length()>256)throw new IllegalArgumentException();approved=false;token=null;String result=text;text=null;
   // Playback outlives the review deadline on either route; Stop reading, the page or the tab ends it sooner.
   expires=System.currentTimeMillis()+20*60*1000;scheduleTimeout(++generation,20*60*1000);
-  dialog=new AlertDialog.Builder(activity).setTitle("device".equals(call.getString("execution"))?"Reading on this device":"Reading with selected agent").setNegativeButton("Stop reading",(d,w)->cancel()).setOnCancelListener(d->cancel()).create();dialog.show();return result;
+  dialog=new AlertDialog.Builder(activity).setTitle("device".equals(nullableCallString(call.getData(),"execution"))?"Reading on this device":"Reading with selected agent").setNegativeButton("Stop reading",(d,w)->cancel()).setOnCancelListener(d->cancel()).create();dialog.show();return result;
  }
  void check(){if(current!=null&&!valid())cancel();}
  /** Cancels only a reading of the given tab: another tab's load, close or crash leaves it alone. */
