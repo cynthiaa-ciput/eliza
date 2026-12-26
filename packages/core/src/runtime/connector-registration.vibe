@@ -175,7 +175,7 @@ function normalizeConnector<K extends object, H extends object>(
     label: metadata.label?.trim() || labelFromMessageConnectorSource(source),
     ...kindFields,
     contexts: metadata.contexts ? [...metadata.contexts] : [],
-    ...(metadata.accountRouting === "connector" && !accountId && { accountRouting: metadata.accountRouting }),
+    ...(metadata.accountRouting === "connector" && { accountRouting: metadata.accountRouting }),
     ...(metadata.description && { description: metadata.description }),
     ...(metadata.metadata && { metadata: { ...metadata.metadata } }),
     ...handlers,

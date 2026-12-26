@@ -1,0 +1,27 @@
+// spec/core/connectorRegistries.md, "Story: Register targets and stable capability profiles"
+import { assert, it } from "@effect/vitest"
+import { normalizeMessageConnector, normalizePostConnector } from "../src/runtime/connector-registration.vibe"
+
+it('A connector that names its account keeps connector account routing after normalization (spec/core/connectorRegistries.md, "Story: Register targets and stable capability profiles")', () => {
+  const message = normalizeMessageConnector("telegram", {
+    accountId: "acct-1",
+    accountRouting: "connector",
+  })
+  assert.strictEqual(message.accountId, "acct-1")
+  assert.strictEqual(message.accountRouting, "connector")
+
+  const post = normalizePostConnector("x", {
+    accountId: "acct-2",
+    accountRouting: "connector",
+  })
+  assert.strictEqual(post.accountId, "acct-2")
+  assert.strictEqual(post.accountRouting, "connector")
+
+  const accountless = normalizeMessageConnector("telegram", {
+    accountRouting: "connector",
+  })
+  assert.strictEqual(accountless.accountRouting, "connector")
+
+  const unrouted = normalizeMessageConnector("telegram", { accountId: "acct-1" })
+  assert.strictEqual(unrouted.accountRouting, undefined)
+})
