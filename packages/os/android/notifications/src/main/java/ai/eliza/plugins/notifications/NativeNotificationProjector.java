@@ -70,7 +70,7 @@ public final class NativeNotificationProjector {
                 .putExtra("category", item.getString("category"));
         String deepLink = item.optString("deepLink", "");
         String group = item.optString("groupKey", "");
-        String view = NativeNotificationRoute.view(deepLink, item.getString("category"), group, item.optString("source", null));
+        String view = NativeNotificationRoute.view(deepLink, item.getString("category"), group, NativeNotificationInbox.noticeSource(item));
         if (view != null) tap.putExtra("deepLink", deepLink);
         if ("chat".equals(view)) {
             for (String field : new String[]{"conversationId", "messageId"}) {

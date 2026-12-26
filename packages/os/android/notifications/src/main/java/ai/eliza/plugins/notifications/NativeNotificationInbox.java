@@ -20,6 +20,10 @@ import org.json.JSONObject;
  * The initial full snapshot is history, not new alerts. Later snapshots recover missed new records.
  * Unknown posts never replay after process death or a lost acknowledgement. */
 public final class NativeNotificationInbox {
+    /** An explicit null source is no source, never a source named "null". */
+    static String noticeSource(JSONObject item) {
+        return item.isNull("source") ? null : item.optString("source", null);
+    }
     public interface Projector { boolean post(JSONObject notification) throws Exception; }
     public interface DirectorySync { void sync(Path directory) throws IOException; }
     public interface AuthorityCheck { void current() throws Exception; }
@@ -250,7 +254,7 @@ public final class NativeNotificationInbox {
         try {
             JSONObject notice = new JSONObject(item.toString());
             if (NativeNotificationRoute.view(notice.optString("deepLink", null), notice.getString("category"),
-                    notice.optString("groupKey", null), notice.optString("source", null)) == null) notice.remove("deepLink");
+                    notice.optString("groupKey", null), noticeSource(notice)) == null) notice.remove("deepLink");
             authority.current();
             accepted = present.post(notice);
         } catch (Exception error) {
