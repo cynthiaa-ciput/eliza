@@ -128,11 +128,16 @@ public class PasswordFillActivity extends Activity {
         label = entry.optString("label") + "\n" + brand + " •••• " + last4 + String.format(Locale.ROOT, " (%02d/%d)", month, year);
         if (PaymentCardRecords.expired(month, year, YearMonth.now())) label += " · " + getString(R.string.eliza_passwords_card_expired);
       } else {
-        String username = entry.optString("username");
+        String username = username(entry);
         label = entry.optString("label") + "\n" + (username.isEmpty() ? getString(R.string.eliza_passwords_no_username) : username);
       }
       sheet.list.addView(sheet.button(this, label, view -> choose(id)));
     }
+  }
+
+  /** An explicit null username is no username, never the word "null" in the picker. */
+  static String username(JSONObject entry) {
+    return entry.isNull("username") ? "" : entry.optString("username");
   }
 
   private void choose(String id) {
