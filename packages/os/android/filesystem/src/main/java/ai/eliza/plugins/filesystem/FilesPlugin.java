@@ -40,6 +40,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 @CapacitorPlugin(name = "ElizaFiles", permissions = {
     @Permission(alias = "externalStoragePermissions", strings = {
@@ -314,9 +316,15 @@ public class FilesPlugin extends Plugin {
         }, () -> {});
     }
 
+    /** The requested new name; an explicit JSON null is no name, like an absent field. */
+    static String nameOrEmpty(JSONObject data) {
+        if (data == null || data.isNull("name")) return "";
+        try { return data.getString("name"); } catch (JSONException invalid) { return ""; }
+    }
+
     @PluginMethod public void storageRename(PluginCall call) {
         storage(call, request -> {
-            String from = call.getString("path", ""), to = request.browser().rename(from, call.getString("name", ""));
+            String from = call.getString("path", ""), to = request.browser().rename(from, nameOrEmpty(call.getData()));
             scan(request.browser(), List.of(from, to));
             JSObject out = new JSObject();
             out.put("path", to);
@@ -327,7 +335,7 @@ public class FilesPlugin extends Plugin {
     @PluginMethod public void storageCreateFolder(PluginCall call) {
         storage(call, request -> {
             JSObject out = new JSObject();
-            out.put("path", request.browser().createFolder(call.getString("parent", ""), call.getString("name", "")));
+            out.put("path", request.browser().createFolder(call.getString("parent", ""), nameOrEmpty(call.getData())));
             return out;
         });
     }
