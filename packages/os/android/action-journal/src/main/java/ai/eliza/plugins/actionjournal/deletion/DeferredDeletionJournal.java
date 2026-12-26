@@ -52,7 +52,7 @@ public final class DeferredDeletionJournal {
  private static JSONObject copy(JSONObject value) throws Exception { return new JSONObject(value.toString()); }
 
  /** The record kind a stored row belongs to. */
- public static String kindOf(JSONObject row) { return row.optString("kind", "calendar"); }
+ public static String kindOf(JSONObject row) { return row.isNull("kind") ? "calendar" : row.optString("kind", "calendar"); }
 
  /** Exact structural JSON equality (key order ignored). */
  public static boolean same(Object a, Object b) throws Exception {
