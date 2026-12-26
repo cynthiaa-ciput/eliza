@@ -1114,6 +1114,12 @@ public class AgentService extends Service {
     });
   }
 
+  /** A health text field; an explicit JSON null is no value, not a value named "null". */
+  static String healthText(JSONObject health, String key) {
+    Object value = health.opt(key);
+    return value instanceof String text ? text : null;
+  }
+
   private HealthPolicy.ProbeReply probe(Path agentSocket, String launchToken, BooleanSupplier alive) {
     AtomicBoolean connected = new AtomicBoolean();
     AtomicReference<AgentSocketClient.Result> answer = new AtomicReference<>();
@@ -1131,7 +1137,7 @@ public class AgentService extends Service {
     HealthPolicy.HealthBody body;
     try {
       JSONObject health = new JSONObject(new String(result.body(), StandardCharsets.UTF_8));
-      body = new HealthPolicy.HealthBody(health.optBoolean("ready"), health.optString("runtime", null), health.optString("agentState", null), health.optLong("epoch", -1));
+      body = new HealthPolicy.HealthBody(health.optBoolean("ready"), healthText(health, "runtime"), healthText(health, "agentState"), health.optLong("epoch", -1));
     } catch (JSONException malformed) {
       body = null;
     }
