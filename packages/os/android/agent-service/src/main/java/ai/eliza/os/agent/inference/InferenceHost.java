@@ -323,13 +323,15 @@ public final class InferenceHost {
     return watch;
   }
 
-  private static List<String> pathsOf(JSONObject request) {
+  /** Model paths named by the request: an explicit JSON null is no path, not a path named "null". */
+  static List<String> pathsOf(JSONObject request) {
     List<String> paths = new ArrayList<>();
-    if (request.has("bundleDir")) paths.add(request.optString("bundleDir", ""));
-    if (request.has("file")) paths.add(request.optString("file", ""));
-    if (request.has("routerFile")) paths.add(request.optString("routerFile", ""));
+    for (String key : new String[] {"bundleDir", "file", "routerFile"})
+      if (request.has(key) && !request.isNull(key)) paths.add(request.optString(key, ""));
     JSONArray files = request.optJSONArray("files");
-    if (files != null) for (int i = 0; i < files.length(); i++) paths.add(files.optString(i, ""));
+    if (files != null)
+      for (int i = 0; i < files.length(); i++)
+        if (!files.isNull(i)) paths.add(files.optString(i, ""));
     return paths;
   }
 
