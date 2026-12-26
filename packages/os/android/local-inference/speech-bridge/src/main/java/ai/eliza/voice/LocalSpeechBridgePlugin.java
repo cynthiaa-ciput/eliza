@@ -70,6 +70,15 @@ import org.json.JSONObject;
  * {@code nativeVoiceTiming}, {@code markVoiceTurn} and {@code clearNativeVoiceTiming}.
  */
 public abstract class LocalSpeechBridgePlugin extends Plugin {
+ /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+ static String nullableCallString(org.json.JSONObject data, String key) {
+   Object value = data.opt(key);
+   return value instanceof String ? (String) value : null;
+ }
+ static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+   String value = nullableCallString(data, key);
+   return value == null ? fallback : value;
+ }
  /** Bounded streamed PCM per utterance: 30 s at 24 kHz (about 2.9 MB of floats), never more. */
  public static final int STREAM_CAPACITY=LocalSpeechEngine.STREAM_RATE*30;
  public static final String CALL_MESSAGE="Speech is paused while a phone call is active";
@@ -236,7 +245,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
  /** {@code queue}: the request may wait behind the running one (an appended sentence); see {@link SpeechRequestGate#admit(String,boolean,boolean)}. */
  private void submit(PluginCall call,Work work,boolean queue){
   if(sensitiveSurfaceActive()){call.reject("Close the protected credential surface before using speech.");return;}
-  final String id;try{id=required(call.getString("requestId"),256);}catch(Exception error){call.reject("Invalid request");return;}
+  final String id;try{id=required(nullableCallString(call.getData(), "requestId"),256);}catch(Exception error){call.reject("Invalid request");return;}
   SpeechRequestGate.Admission admission=gate.admit(id,!Boolean.FALSE.equals(call.getBoolean("replace",true)),queue);
   if(admission.request==null){if(admission.refusal==SpeechRequestGate.Refusal.BUSY)call.reject("Speaker is in use","playback-busy");else call.reject("Voice request already active or unavailable");return;}
   SpeechRequestGate.Request request=admission.request;
@@ -256,7 +265,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
  protected final boolean speakerBusy(){return playbackBusy()||!gate.idle();}
  /** A publishing request already owns the gate. Only prior playback can block it here. */
  private boolean playbackBusy(){return playbackFile!=null||streamPlayback!=null;}
- @PluginMethod public void cancel(PluginCall call){main.post(this::closeOutputWarmup);SpeechRequestGate.Request request=gate.get(call.getString("requestId",""));if(request!=null){main.post(()->appendEpoch++);request.cancel();}call.resolve();}
+ @PluginMethod public void cancel(PluginCall call){main.post(this::closeOutputWarmup);SpeechRequestGate.Request request=gate.get(nullableCallString(call.getData(), "requestId",""));if(request!=null){main.post(()->appendEpoch++);request.cancel();}call.resolve();}
 
  // ---- Recording drafts ----------------------------------------------------------------------
 
@@ -293,7 +302,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
    }catch(Exception error){call.reject("Microphone could not start");}
   }),()->call.reject("Voice unavailable"));
  });}
- @PluginMethod public void getRecordingMetrics(PluginCall call){main.post(()->{try{call.resolve(js(capture.metrics(call.getString("recordingId"))));}catch(RuntimeException error){call.reject("Recording metrics are no longer available");}});}
+ @PluginMethod public void getRecordingMetrics(PluginCall call){main.post(()->{try{call.resolve(js(capture.metrics(nullableCallString(call.getData(), "recordingId"))));}catch(RuntimeException error){call.reject("Recording metrics are no longer available");}});}
  @PluginMethod public void stopRecording(PluginCall call){main.post(()->{try{call.resolve(js(capture.stop()));}catch(Exception error){call.reject("Recording could not be saved");}});}
  private void finishDrain(boolean complete,String error){
   Map<Object,Runnable> released=gate.finishDrain(complete);
@@ -359,7 +368,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
   if(request.cancelled||destroyed)throw new IOException();JSObject out=new JSObject();out.put("ready",true);out.put("execution","device");out.put("provider","fused-paradee-asr");if(ttsOnly)out.put("ttsOnly",true);request.result=out;
  });}
  @PluginMethod public void transcribeLocalRecording(PluginCall call){submitLocal(call,request->{
-  File file=capture.selected(required(call.getString("recordingId"),256));if(file==null)throw new IOException();
+  File file=capture.selected(required(nullableCallString(call.getData(), "recordingId"),256));if(file==null)throw new IOException();
   transcribeWav(request,RecordingPcm.decode(file,()->request.cancelled||destroyed));
  });}
  /** Audio the host already holds, as one complete mono 16 kHz PCM16 WAV of at most sixty seconds. */
@@ -393,11 +402,11 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
   // Bind before the worker queues: only the reply to the named live turn acquires its stage/playback
   // marks; a missing or stale voiceTurnId leaves this utterance unattributed.
   final boolean reply=reviewed==null;
-  final VoiceLatencyTrials.Trial trial=reply?VoiceLatencyProbe.TRIALS.forTurn(call.getString("voiceTurnId")):null;
+  final VoiceLatencyTrials.Trial trial=reply?VoiceLatencyProbe.TRIALS.forTurn(nullableCallString(call.getData(), "voiceTurnId")):null;
   // append: the next sentence of the reply being spoken joins its utterance; with none, it starts one.
   final boolean append=reply&&appends(call);final int admittedEpoch=appendEpoch;
   submitLocal(call,request->{
-  String text=reviewed==null?required(call.getString("text"),500):reviewed;byte[] audio;
+  String text=reviewed==null?required(nullableCallString(call.getData(), "text"),500):reviewed;byte[] audio;
   if(append){
    final String[] id={null};
    final StreamingSpeechPlayback target=appendTarget(request,admittedEpoch,id);
@@ -419,7 +428,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
   if(reply){VoiceLatencyProbe.TRIALS.mark(trial,"tts-ready",System.nanoTime());if(localEngine.loads()!=loadsBefore)VoiceLatencyProbe.TRIALS.engineLoaded(trial,"tts-load");}
   if(request.cancelled||destroyed){Arrays.fill(audio,(byte)0);throw new IOException();}
   File file=File.createTempFile(playbackPrefix,".wav",getContext().getCacheDir());CountDownLatch completed=new CountDownLatch(1);
-  try{try(OutputStream out=new FileOutputStream(file)){out.write(audio);}main.post(()->{try{if(request.cancelled||destroyed){file.delete();request.failure="Voice request cancelled";return;}if(Boolean.FALSE.equals(call.getBoolean("replace",true))&&playbackBusy()){file.delete();request.failure="Speaker is in use";request.failureCode="playback-busy";return;}clearPlayback();playbackFile=file;playbackRequestId=call.getString("requestId");playbackId=UUID.randomUUID().toString();playbackLocalReply=reply;playbackTrial=trial;playbackLeadIn=clip[0];playbackFrames=clip[1];playbackRate=clip[2];JSObject out=new JSObject();out.put("playbackId",playbackId);out.put("execution","device");request.result=out;}catch(RuntimeException error){request.failure="Playback preparation failed";file.delete();}finally{completed.countDown();}});if(!completed.await(10,TimeUnit.SECONDS)){request.cancel();file.delete();throw new IOException("Playback preparation timed out");}}catch(Exception error){file.delete();throw error;}finally{Arrays.fill(audio,(byte)0);}
+  try{try(OutputStream out=new FileOutputStream(file)){out.write(audio);}main.post(()->{try{if(request.cancelled||destroyed){file.delete();request.failure="Voice request cancelled";return;}if(Boolean.FALSE.equals(call.getBoolean("replace",true))&&playbackBusy()){file.delete();request.failure="Speaker is in use";request.failureCode="playback-busy";return;}clearPlayback();playbackFile=file;playbackRequestId=nullableCallString(call.getData(), "requestId");playbackId=UUID.randomUUID().toString();playbackLocalReply=reply;playbackTrial=trial;playbackLeadIn=clip[0];playbackFrames=clip[1];playbackRate=clip[2];JSObject out=new JSObject();out.put("playbackId",playbackId);out.put("execution","device");request.result=out;}catch(RuntimeException error){request.failure="Playback preparation failed";file.delete();}finally{completed.countDown();}});if(!completed.await(10,TimeUnit.SECONDS)){request.cancel();file.delete();throw new IOException("Playback preparation timed out");}}catch(Exception error){file.delete();throw error;}finally{Arrays.fill(audio,(byte)0);}
  },append);}
  /**
   * Speech worker: reserves a segment of the streamed utterance being spoken for an appended
@@ -536,7 +545,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
   main.post(()->{try{
    if(request.cancelled||destroyed){refusal[0]="cancelled";return;}
    if(Boolean.FALSE.equals(call.getBoolean("replace",true))&&playbackBusy()){refusal[0]="playback-busy";return;}
-   clearPlayback();streamPlayback=playback;playbackRequestId=call.getString("requestId");playbackId=id;playbackLocalReply=reply;playbackTrial=trial;
+   clearPlayback();streamPlayback=playback;playbackRequestId=nullableCallString(call.getData(), "requestId");playbackId=id;playbackLocalReply=reply;playbackTrial=trial;
    // Synthesis is now paced by playback: the request deadline no longer applies; the queue and writer bound stalls.
    Runnable deadline=request.deadline;if(deadline!=null)main.removeCallbacks(deadline);
    request.resolvedEarly=true;
@@ -571,7 +580,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
   */
  protected final void publishPreparedAudio(PluginCall call,SpeechRequestGate.Request request,byte[] audio)throws Exception{
   CountDownLatch completed=new CountDownLatch(1);
-  File file=File.createTempFile(playbackPrefix,".audio",getContext().getCacheDir());try{try(FileOutputStream out=new FileOutputStream(file)){out.write(audio);}if(request.cancelled||destroyed)throw new IOException();main.post(()->{try{if(request.cancelled||destroyed){file.delete();request.failure="Voice request cancelled";return;}if(Boolean.FALSE.equals(call.getBoolean("replace",true))&&playbackBusy()){file.delete();request.failure="Speaker is in use";request.failureCode="playback-busy";return;}clearPlayback();playbackFile=file;playbackRequestId=call.getString("requestId");playbackId=UUID.randomUUID().toString();JSObject value=new JSObject();value.put("playbackId",playbackId);request.result=value;}catch(RuntimeException error){request.failure="Playback preparation failed";file.delete();}finally{completed.countDown();}});completed.await();}catch(Exception error){file.delete();throw error;}finally{Arrays.fill(audio,(byte)0);}
+  File file=File.createTempFile(playbackPrefix,".audio",getContext().getCacheDir());try{try(FileOutputStream out=new FileOutputStream(file)){out.write(audio);}if(request.cancelled||destroyed)throw new IOException();main.post(()->{try{if(request.cancelled||destroyed){file.delete();request.failure="Voice request cancelled";return;}if(Boolean.FALSE.equals(call.getBoolean("replace",true))&&playbackBusy()){file.delete();request.failure="Speaker is in use";request.failureCode="playback-busy";return;}clearPlayback();playbackFile=file;playbackRequestId=nullableCallString(call.getData(), "requestId");playbackId=UUID.randomUUID().toString();JSObject value=new JSObject();value.put("playbackId",playbackId);request.result=value;}catch(RuntimeException error){request.failure="Playback preparation failed";file.delete();}finally{completed.countDown();}});completed.await();}catch(Exception error){file.delete();throw error;}finally{Arrays.fill(audio,(byte)0);}
  }
  @PluginMethod public void setSpeechOutputMuted(PluginCall call){
   Boolean muted=call.getBoolean("muted");if(muted==null){call.reject("Speaker mute was missing");return;}
@@ -586,7 +595,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
  private void updatePlayerVolume(){
   if(player!=null)try{float volume=outputMuted?0f:playerFocusVolume;player.setVolume(volume,volume);}catch(IllegalStateException ignored){/* Retired player. */}
  }
- @PluginMethod public void play(PluginCall call){main.post(()->{try{if(streamPlayback!=null&&Objects.equals(playbackId,call.getString("playbackId"))){playStream(call);return;}if(playbackFile==null||!Objects.equals(playbackId,call.getString("playbackId"))){call.reject("Playback unavailable");return;}if(player!=null){player.release();player=null;}if(preparingPlayback!=null)preparingPlayback.reject("Playback replaced");preparingPlayback=call;MediaPlayer next=new MediaPlayer();player=next;next.setAudioAttributes(SpeechAudioFocus.ATTRIBUTES);next.setDataSource(playbackFile.getAbsolutePath());final String activePlaybackId=playbackId;next.setOnCompletionListener(p->{if(player==p){clearPlayback(false);JSObject event=new JSObject();event.put("playbackId",activePlaybackId);notifyListeners("playbackEnded",event);}});next.setOnErrorListener((p,what,extra)->{if(player==p){clearPlayback(false);JSObject event=new JSObject();event.put("playbackId",activePlaybackId);notifyListeners("playbackFailed",event);}return true;});next.setOnPreparedListener(p->{if(player==p&&!destroyed){try{String refusal=focus.startSpeech();if(refusal!=null){preparingPlayback=null;clearPlayback();call.reject(refusalMessage(refusal),refusal);return;}updatePlayerVolume();p.start();if(playbackLocalReply)VoiceLatencyProbe.playbackStarted(playbackTrial,getContext(),p,main,playbackLeadIn,playbackFrames,playbackRate,()->player==p&&!destroyed);preparingPlayback=null;call.resolve();}catch(RuntimeException error){clearPlayback();}}else call.reject("Playback cancelled");});next.prepareAsync();}catch(Exception error){clearPlayback();call.reject("Playback unavailable");}});}
+ @PluginMethod public void play(PluginCall call){main.post(()->{try{if(streamPlayback!=null&&Objects.equals(playbackId,nullableCallString(call.getData(), "playbackId"))){playStream(call);return;}if(playbackFile==null||!Objects.equals(playbackId,nullableCallString(call.getData(), "playbackId"))){call.reject("Playback unavailable");return;}if(player!=null){player.release();player=null;}if(preparingPlayback!=null)preparingPlayback.reject("Playback replaced");preparingPlayback=call;MediaPlayer next=new MediaPlayer();player=next;next.setAudioAttributes(SpeechAudioFocus.ATTRIBUTES);next.setDataSource(playbackFile.getAbsolutePath());final String activePlaybackId=playbackId;next.setOnCompletionListener(p->{if(player==p){clearPlayback(false);JSObject event=new JSObject();event.put("playbackId",activePlaybackId);notifyListeners("playbackEnded",event);}});next.setOnErrorListener((p,what,extra)->{if(player==p){clearPlayback(false);JSObject event=new JSObject();event.put("playbackId",activePlaybackId);notifyListeners("playbackFailed",event);}return true;});next.setOnPreparedListener(p->{if(player==p&&!destroyed){try{String refusal=focus.startSpeech();if(refusal!=null){preparingPlayback=null;clearPlayback();call.reject(refusalMessage(refusal),refusal);return;}updatePlayerVolume();p.start();if(playbackLocalReply)VoiceLatencyProbe.playbackStarted(playbackTrial,getContext(),p,main,playbackLeadIn,playbackFrames,playbackRate,()->player==p&&!destroyed);preparingPlayback=null;call.resolve();}catch(RuntimeException error){clearPlayback();}}else call.reject("Playback cancelled");});next.prepareAsync();}catch(Exception error){clearPlayback();call.reject("Playback unavailable");}});}
  private static String refusalMessage(String refusal){return SpeechAudioFocusPolicy.CALL_ACTIVE.equals(refusal)?CALL_MESSAGE:"Another app is using the speaker";}
  /** Starts a published streamed utterance: audio focus first, never during a call. */
  private void playStream(PluginCall call){
@@ -613,7 +622,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
  }
  private void clearPlayback(){clearPlayback(true);}
  private void clearPlayback(boolean stopped){closeOutputWarmup();playerFocusVolume=1f;String previous=playbackId;if(preparingPlayback!=null){preparingPlayback.reject("Playback cancelled");preparingPlayback=null;}if(player!=null){player.release();player=null;}if(streamPlayback!=null){streamPlayback.stop();streamPlayback=null;VoiceLatencyProbe.TRIALS.stopped(playbackTrial);}appendedRequestIds.clear();if(focus!=null)focus.endSpeech();if(playbackFile!=null)playbackFile.delete();playbackFile=null;playbackId=null;playbackRequestId=null;playbackLocalReply=false;playbackTrial=null;playbackLeadIn=-1;if(stopped&&previous!=null){JSObject event=new JSObject();event.put("playbackId",previous);notifyListeners("playbackStopped",event);}}
- @PluginMethod public void stopPlayback(PluginCall call){String requestId=call.getString("requestId");main.post(()->{if(requestId==null||Objects.equals(playbackRequestId,requestId)||appendedRequestIds.contains(requestId)){appendEpoch++;clearPlayback();}call.resolve();});}
+ @PluginMethod public void stopPlayback(PluginCall call){String requestId=nullableCallString(call.getData(), "requestId");main.post(()->{if(requestId==null||Objects.equals(playbackRequestId,requestId)||appendedRequestIds.contains(requestId)){appendEpoch++;clearPlayback();}call.resolve();});}
 
  // ---- Voice-turn latency --------------------------------------------------------------------
 
@@ -632,9 +641,9 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
   */
  @PluginMethod public void markVoiceTurn(PluginCall call){
   long at=System.nanoTime();
-  String stage=call.getString("stage","");
+  String stage=nullableCallString(call.getData(), "stage","");
   if(!VoiceLatencyTrials.rendererStage(stage)){call.reject("Invalid voice turn stage");return;}
-  String turnId=call.getString("voiceTurnId");
+  String turnId=nullableCallString(call.getData(), "voiceTurnId");
   VoiceLatencyTrials.Trial trial=turnId==null?VoiceLatencyProbe.TRIALS.pending():VoiceLatencyProbe.TRIALS.forTurn(turnId);
   JSObject out=new JSObject();out.put("marked",trial!=null&&VoiceLatencyProbe.TRIALS.mark(trial,stage,at));
   if(trial!=null)out.put("voiceTurnId",trial.turnId);
@@ -670,7 +679,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
  private boolean vadAvailable(){try{return LiveVoiceCapture.vadAvailable(VoiceAssets.sharedInference(getContext()));}catch(Exception|Error unavailable){return false;}}
  @PluginMethod public void startLiveCapture(PluginCall call){
   if(sensitiveSurfaceActive()){call.reject("Close the protected credential surface before using speech.");return;}
-  String id=call.getString("captureId","");
+  String id=nullableCallString(call.getData(), "captureId","");
   if(!id.matches("[0-9a-fA-F-]{36}")){call.reject("Invalid live capture");return;}
   if(gate.draining()||destroyed||!speechForeground){call.reject(LiveCaptureController.CANCELLED);return;}
   if(focus!=null&&focus.callActive()){call.reject("Voice is paused while a phone call is active",SpeechAudioFocusPolicy.CALL_ACTIVE);return;}
@@ -703,14 +712,14 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
  private void rejectResumedLive(){PluginCall call=resumedLiveCall;resumedLiveCall=null;resumedLiveTicket=null;if(call!=null)call.reject(LiveCaptureController.CANCELLED);}
  private void startLive(PluginCall call,LiveCaptureAdmission.Ticket ticket){
   if(sensitiveSurfaceActive()){if(live.current(ticket))live.cancelAll();call.reject(LiveCaptureController.CANCELLED);return;}
-  String owner=call.getString("ownerId","");
+  String owner=nullableCallString(call.getData(), "ownerId","");
   ResidentRoute resident=Boolean.TRUE.equals(call.getBoolean("nativeAsr",false))?residentRoute(owner):null;
   LiveCaptureController.Route route=resident==null?null:(sink,id,room)->new LiveSegmentPipe(resident.open(),sink,id,room);
   // startMs/endHangoverMs: the VAD start run and end hangover in whole 32 ms windows; bargeIn/bargeInMs: ask the words heard so far over a playing reply.
   final LiveCaptureOptions options=LiveCaptureOptions.of(Boolean.TRUE.equals(call.getBoolean("echoCancel",false)),call.getInt("startMs"),call.getInt("endHangoverMs"),Boolean.TRUE.equals(call.getBoolean("bargeIn",false)),call.getInt("bargeInMs"));
   // The serial controller calls Host.beforeCapture immediately before native
   // acquisition. A user start finalizes a draft there; an automatic reopen never does.
-  live.start(ticket,options,route,call.getString("roomId",null),Boolean.TRUE.equals(call.getBoolean("reopen",false)),new LiveCaptureController.Started(){
+  live.start(ticket,options,route,nullableCallString(call.getData(), "roomId",null),Boolean.TRUE.equals(call.getBoolean("reopen",false)),new LiveCaptureController.Started(){
    public void started(String id,int sampleRate,boolean echoCancelled,boolean piped){call.resolve(new JSObject().put("captureId",id).put("sampleRate",sampleRate).put("echoCancelled",echoCancelled).put("nativeAsr",piped).put("startMs",options.startMs()).put("endHangoverMs",options.endHangoverMs()).put("bargeInMs",options.bargeIn?options.bargeInMs():0));}
    public void refused(String message,String code){if(code==null)call.reject(message);else call.reject(message,code);}
   });
@@ -723,7 +732,7 @@ public abstract class LocalSpeechBridgePlugin extends Plugin {
   };
  }
  @PluginMethod public void stopLiveCapture(PluginCall call){
-  live.stop(call.getString("captureId",""),Boolean.TRUE.equals(call.getBoolean("discard",false)),call.getData().optDouble("cutoffMs",System.currentTimeMillis()),
+  live.stop(nullableCallString(call.getData(), "captureId",""),Boolean.TRUE.equals(call.getBoolean("discard",false)),call.getData().optDouble("cutoffMs",System.currentTimeMillis()),
    (id,duration,serverClosed)->call.resolve(new JSObject().put("captureId",id).put("durationMs",duration).put("serverClosed",serverClosed)));
  }
 }
