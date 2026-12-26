@@ -66,6 +66,11 @@ import kotlin.math.roundToInt
         Permission(alias = "storage", strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE])
     ]
 )
+
+/** Capacitor getString delegates to JSONObject.getString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+internal fun nullableCallString(data: org.json.JSONObject, key: String): String? =
+    data.opt(key) as? String
+
 class CameraPlugin : Plugin() {
 
     private companion object {
@@ -284,8 +289,8 @@ class CameraPlugin : Plugin() {
 
     // Resolves on the first completed camera capture after settings restoration, not on bind.
     private fun startPreviewInternal(call: PluginCall) {
-        val deviceId = call.getString("deviceId")
-        val direction = call.getString("direction") ?: "back"
+        val deviceId = nullableCallString(call.data, "deviceId")
+        val direction = nullableCallString(call.data, "direction") ?: "back"
         val resObj = call.getObject("resolution")
         val width = resObj?.getInteger("width") ?: 1920
         val height = resObj?.getInteger("height") ?: 1080
@@ -490,7 +495,7 @@ class CameraPlugin : Plugin() {
 
     /** A recording's (or Video mode's) quality option; "highest" when absent. */
     private fun recordingQuality(call: PluginCall): Quality =
-        when (if (call.data.has("quality")) call.getString("quality") else "highest") {
+        when (nullableCallString(call.data, "quality") ?: "highest") {
             "low" -> Quality.SD
             "medium" -> Quality.HD
             "high" -> Quality.FHD
@@ -713,12 +718,12 @@ class CameraPlugin : Plugin() {
                 finishCameraSwitch()
                 return@runOnUiThread
             }
-            if (call.getString("deviceId") != null) {
+            if (nullableCallString(call.data, "deviceId") != null) {
                 call.reject("Android switches cameras by direction; pass deviceId to startPreview", "INVALID_OPTIONS")
                 finishCameraSwitch()
                 return@runOnUiThread
             }
-            val direction = call.getString("direction")
+            val direction = nullableCallString(call.data, "direction")
                 ?: if (currentDirection == "back") "front" else "back"
             if (direction != "front" && direction != "back") {
                 call.reject("Camera direction must be front or back", "INVALID_OPTIONS")
@@ -934,7 +939,7 @@ class CameraPlugin : Plugin() {
     private fun captureProcessed(imgCapture: ImageCapture, ticket: CaptureTicket) {
         val call = ticket.call
         val quality = call.getFloat("quality") ?: 90f
-        val format = call.getString("format") ?: "jpeg"
+        val format = nullableCallString(call.data, "format") ?: "jpeg"
         val saveToGallery = call.getBoolean("saveToGallery") ?: false
         val targetWidth = call.getInt("width")
         val targetHeight = call.getInt("height")

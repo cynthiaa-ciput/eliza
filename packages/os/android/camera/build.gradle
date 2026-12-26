@@ -67,6 +67,7 @@ dependencies {
     implementation "androidx.camera:camera-view:$cameraxVersion"
     
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20250517"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     androidTestImplementation "androidx.test:core:1.5.0"
