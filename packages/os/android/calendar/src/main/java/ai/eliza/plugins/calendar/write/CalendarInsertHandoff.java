@@ -14,11 +14,13 @@ import org.json.JSONObject;
 public final class CalendarInsertHandoff {
  private static final Pattern EMAIL = Pattern.compile("[^\\s@,;<>]{1,64}@[^\\s@,;<>]{1,190}");
  private CalendarInsertHandoff() {}
+ /** The repeat rule; an explicit JSON null is no rule, not a rule named "null". */
+ static String rule(JSONObject input) { Object value = input.opt("rrule"); return value instanceof String text ? text : ""; }
  /** Fields: title, body, location, begin, end, allDay, timeZone, rrule (optional), attendees (emails), alerts (minutes). */
  public static Intent intent(JSONObject input) throws Exception {
   JSONObject event = new JSONObject();
   for (String key : new String[]{"title", "body", "location", "begin", "end", "allDay", "timeZone"}) if (input.has(key)) event.put(key, input.get(key));
-  String rule = input.optString("rrule", "");
+  String rule = rule(input);
   if (!event.has("timeZone")) event.put("timeZone", input.optBoolean("allDay", false) ? "UTC" : CalendarEventOptions.defaultZone());
   // The handoff accepts any rule the editor understands, but still refuses malformed text.
   if (rule.length() > 500 || rule.indexOf(0) >= 0 || !rule.isEmpty() && !rule.matches("[A-Z0-9=;,:+-]+")) throw new IllegalArgumentException("Unsupported repeat rule");
