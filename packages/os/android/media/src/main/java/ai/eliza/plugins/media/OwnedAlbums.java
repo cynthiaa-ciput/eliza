@@ -60,8 +60,15 @@ public final class OwnedAlbums {
 
   private static JSONObject byId(JSONArray albums, String id) throws Exception {
     for (int i = 0; i < albums.length(); i++)
-      if (albums.getJSONObject(i).getString("id").equals(id)) return albums.getJSONObject(i);
+      if (text(albums.getJSONObject(i), "id").equals(id)) return albums.getJSONObject(i);
     throw new IllegalArgumentException("Album is no longer available");
+  }
+
+  /** One stored album text field; an explicit JSON null is corrupt like an absent field, not the word "null". */
+  static String text(JSONObject value, String field) throws Exception {
+    Object raw = value.opt(field);
+    if (!(raw instanceof String text)) throw new org.json.JSONException(field + " is missing");
+    return text;
   }
 
   private static boolean isPermitted(String key) {
@@ -74,8 +81,8 @@ public final class OwnedAlbums {
     Map<String, String> allowed = new HashMap<>();
     for (int i = 0; i < members.length(); i++) {
       JSONObject member = members.getJSONObject(i);
-      String key = member.getString("id");
-      if (!isPermitted(key)) allowed.put(key, member.getString("identity"));
+      String key = text(member, "id");
+      if (!isPermitted(key)) allowed.put(key, text(member, "identity"));
     }
     return owned.members(allowed, previews, before, limit);
   }
@@ -87,9 +94,9 @@ public final class OwnedAlbums {
     List<Integer> offsets = new ArrayList<>();
     for (int i = offset; i < members.length(); i++) {
       JSONObject member = members.getJSONObject(i);
-      String key = member.getString("id");
+      String key = text(member, "id");
       if (!isPermitted(key)) continue;
-      wanted.add(new String[] {key, member.getString("identity")});
+      wanted.add(new String[] {key, text(member, "identity")});
       offsets.add(i + 1);
     }
     Map<String, JSObject> found = permitted.albumItems(wanted);
@@ -107,7 +114,7 @@ public final class OwnedAlbums {
   private static boolean hasPermitted(JSONObject album) throws Exception {
     JSONArray members = album.getJSONArray("members");
     for (int i = 0; i < members.length(); i++)
-      if (isPermitted(members.getJSONObject(i).getString("id"))) return true;
+      if (isPermitted(text(members.getJSONObject(i), "id"))) return true;
     return false;
   }
 
@@ -120,9 +127,9 @@ public final class OwnedAlbums {
     for (int i = 0; i < albums.length(); i++) {
       JSONObject album = albums.getJSONObject(i);
       JSObject row = new JSObject();
-      row.put("id", album.getString("id"));
-      row.put("name", album.getString("name"));
-      row.put("revision", album.getString("revision"));
+      row.put("id", text(album, "id"));
+      row.put("name", text(album, "name"));
+      row.put("revision", text(album, "revision"));
       JSArray active = ownedRows(album, false, Long.MAX_VALUE, MAX_MEMBERS);
       JSArray full = permittedRows(album, 0, MAX_MEMBERS);
       for (int j = 0; j < full.length(); j++) active.put(full.getJSONObject(j));
@@ -145,10 +152,10 @@ public final class OwnedAlbums {
     PermittedMediaCatalog.Fence fence = permitted.fence();
     JSONObject album = byId(data(), id);
     JSObject result = new JSObject();
-    result.put("name", album.getString("name"));
-    result.put("revision", album.getString("revision"));
+    result.put("name", text(album, "name"));
+    result.put("revision", text(album, "revision"));
     if (hasPermitted(album)) {
-      String prefix = "library:" + album.getString("revision") + ":" + fence.cursorIdentity() + ":";
+      String prefix = "library:" + text(album, "revision") + ":" + fence.cursorIdentity() + ":";
       int offset = 0;
       if (!cursor.isEmpty()) {
         if (!cursor.startsWith(prefix)) throw new IllegalArgumentException("Album changed");
@@ -229,7 +236,7 @@ public final class OwnedAlbums {
         albums.put(album);
       } else {
         album = byId(albums, id == null ? "" : id);
-        if (!album.getString("revision").equals(revision))
+        if (!text(album, "revision").equals(revision))
           throw new IllegalArgumentException("Album changed. Reopen it before trying again");
       }
       if (operation.equals("create") || operation.equals("add")) {
@@ -243,7 +250,7 @@ public final class OwnedAlbums {
         }
         JSONArray members = album.getJSONArray("members"), next = new JSONArray();
         for (int i = 0; i < members.length(); i++)
-          if (!members.getJSONObject(i).getString("id").equals(key)) next.put(members.getJSONObject(i));
+          if (!text(members.getJSONObject(i), "id").equals(key)) next.put(members.getJSONObject(i));
         if (next.length() >= MAX_MEMBERS)
           throw new IllegalArgumentException(
               isPermitted(key)
@@ -255,7 +262,7 @@ public final class OwnedAlbums {
         String key = mediaId == null ? "" : mediaId;
         JSONArray members = album.getJSONArray("members"), next = new JSONArray();
         for (int i = 0; i < members.length(); i++)
-          if (!members.getJSONObject(i).getString("id").equals(key)) next.put(members.getJSONObject(i));
+          if (!text(members.getJSONObject(i), "id").equals(key)) next.put(members.getJSONObject(i));
         if (next.length() == members.length())
           throw new IllegalArgumentException("Media is no longer in this album");
         album.put("members", next);
@@ -263,7 +270,7 @@ public final class OwnedAlbums {
       else if (operation.equals("delete")) {
         JSONArray next = new JSONArray();
         for (int i = 0; i < albums.length(); i++)
-          if (!albums.getJSONObject(i).getString("id").equals(album.getString("id")))
+          if (!text(albums.getJSONObject(i), "id").equals(text(album, "id")))
             next.put(albums.getJSONObject(i));
         albums = next;
       } else throw new IllegalArgumentException("Unsupported album operation");
@@ -272,8 +279,8 @@ public final class OwnedAlbums {
         throw new IllegalStateException("Album could not be saved");
       JSObject result = new JSObject();
       result.put("status", operation.equals("delete") ? "deleted" : "saved");
-      result.put("id", album.getString("id"));
-      result.put("revision", album.getString("revision"));
+      result.put("id", text(album, "id"));
+      result.put("revision", text(album, "revision"));
       return result;
     }
   }
