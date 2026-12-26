@@ -99,8 +99,13 @@ public final class NoticeDelivery {
  /** Whether Android shows exactly the approval notice this receipt recorded. A receipt of the configured
   * title is matched as before; one of a per-approval title is matched with the title Android shows, which
   * has to reproduce the recorded digest, so callers that do not know the title (recheck, suspend) agree. */
+ /** The recorded approval digest; an explicit JSON null is no digest, not a digest named "null". */
+ static String approvalDigest(JSONObject record) {
+  Object value = record.opt("digest");
+  return value instanceof String text ? text : "";
+ }
  private boolean approvalShown(String id,JSONObject record)throws Exception{
-  String digest=record.optString("digest");
+  String digest=approvalDigest(record);
   if(digest.isEmpty()||digest.equals(hash(new JSONArray().put(config.approvalTitle).put(config.approvalBody).toString())))return poster.matches(id,config.approvalTitle,config.approvalBody);
   String[] shown=poster.shownText(id);
   return shown!=null&&shown.length==2&&shown[0]!=null&&digest.equals(hash(new JSONArray().put(shown[0]).put(config.approvalBody).toString()))&&poster.matches(id,shown[0],config.approvalBody);
