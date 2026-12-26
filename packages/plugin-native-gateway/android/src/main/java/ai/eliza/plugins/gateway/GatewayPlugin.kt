@@ -32,6 +32,18 @@ import kotlin.coroutines.suspendCoroutine
 class GatewayPlugin : Plugin() {
     private val TAG = "GatewayPlugin"
 
+    internal companion object {
+        /** An explicit null role is no role, never a role named "null". */
+        fun authRole(auth: JSONObject): String =
+            if (auth.isNull("role")) "" else auth.optString("role")
+
+        /** Explicit null scopes are no scope, never a scope named "null". */
+        fun authScopes(auth: JSONObject): List<String> =
+            auth.optJSONArray("scopes")?.let { arr ->
+                (0 until arr.length()).filter { !arr.isNull(it) }.map { arr.optString(it) }
+            } ?: emptyList()
+    }
+
     private var webSocket: WebSocket? = null
     private var okHttpClient: OkHttpClient? = null
     private val pendingRequests = ConcurrentHashMap<String, Continuation<JSObject>>()
@@ -519,10 +531,8 @@ class GatewayPlugin : Plugin() {
         protocolVersion = payload.optInt("protocol", 3)
 
         payload.optJSONObject("auth")?.let { auth ->
-            role = auth.optString("role")
-            scopes = auth.optJSONArray("scopes")?.let { arr ->
-                (0 until arr.length()).map { arr.getString(it) }
-            } ?: emptyList()
+            role = authRole(auth)
+            scopes = authScopes(auth)
         }
 
         payload.optJSONObject("features")?.let { features ->
