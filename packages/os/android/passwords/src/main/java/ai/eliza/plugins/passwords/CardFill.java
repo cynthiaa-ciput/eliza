@@ -21,17 +21,21 @@ final class CardFill {
     Map<Object, String> values = new LinkedHashMap<>();
     int month = record.getInt("expiryMonth"), year = record.getInt("expiryYear");
     put(values, request.cardNumberId, record.getString("cardNumber"));
-    put(values, request.cardholderNameId, record.optString("cardholderName", ""));
+    put(values, request.cardholderNameId, text(record, "cardholderName"));
     put(values, request.expiryId, String.format(Locale.ROOT, "%02d/%02d", month, year % 100));
     put(values, request.expiryMonthId, String.format(Locale.ROOT, "%02d", month));
     put(values, request.expiryYearId, String.valueOf(year));
-    if (keepSecurityCode) put(values, request.cvvId, record.optString("cvv", ""));
-    put(values, request.postalCodeId, record.optString("billingZip", ""));
-    put(values, request.streetAddressId, record.optString("billingAddress", ""));
-    put(values, request.addressLocalityId, record.optString("billingCity", ""));
-    put(values, request.addressRegionId, record.optString("billingRegion", ""));
-    put(values, request.addressCountryId, record.optString("billingCountry", ""));
+    if (keepSecurityCode) put(values, request.cvvId, text(record, "cvv"));
+    put(values, request.postalCodeId, text(record, "billingZip"));
+    put(values, request.streetAddressId, text(record, "billingAddress"));
+    put(values, request.addressLocalityId, text(record, "billingCity"));
+    put(values, request.addressRegionId, text(record, "billingRegion"));
+    put(values, request.addressCountryId, text(record, "billingCountry"));
     return values;
+  }
+
+  private static String text(JSONObject record, String key) {
+    return record.isNull(key) ? "" : record.optString(key, "");
   }
 
   private static void put(Map<Object, String> values, Object fieldId, String value) {
