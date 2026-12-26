@@ -121,13 +121,19 @@ public final class CloudPasswordBackup {
       PasswordBackupApproval.send(request, "application/json", input.toString().getBytes(StandardCharsets.UTF_8));
       if (request.getResponseCode() != 200) throw new IOException("Password backup approval was refused");
       JSONObject output = new JSONObject(new String(PasswordBackupApproval.body(request, 8192), StandardCharsets.UTF_8));
-      var grant = new PasswordBackupApproval.Grant(field(output, "code"), output.optString("scope", null), output.optString("ownerId", null),
-        field(output, "organizationId"), field(output, "revision"), field(output, "present"));
+      var grant = grantOf(output);
       var owner = new PasswordBackupApproval.Owner(attempt.account.accountId(), attempt.account.organizationId());
       return PasswordBackupApproval.admit(apiOrigin.resolve(PATH), expected, attempt.state, attempt.verifier, owner, grant, current);
     } finally {
       request.disconnect();
     }
+  }
+
+  static PasswordBackupApproval.Grant grantOf(JSONObject output) throws IOException {
+    return new PasswordBackupApproval.Grant(field(output, "code"),
+        output.isNull("scope") ? null : output.optString("scope", null),
+        output.isNull("ownerId") ? null : output.optString("ownerId", null),
+        field(output, "organizationId"), field(output, "revision"), field(output, "present"));
   }
 
   private static Object field(JSONObject output, String name) throws IOException {
