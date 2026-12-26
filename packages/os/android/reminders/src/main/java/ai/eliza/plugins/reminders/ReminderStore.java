@@ -32,6 +32,11 @@ final class ReminderStore {
  final ReminderConfiguration configuration;
  final SecureStringStore secure;
  final ReminderEnvelope.State persistence = new ReminderEnvelope.State();
+ /** The delivered occurrence; an explicit JSON null is no occurrence, not one named "null". */
+ static String occurrenceId(JSONObject value) {
+  Object occurrence = value.opt("occurrenceId");
+  return occurrence instanceof String text ? text : null;
+ }
  ReminderStore(ReminderConfiguration configuration, SecureStringStore secure) {
   this.configuration=configuration;this.secure=secure;
   CHANNEL=configuration.channelId;DUE_CHANNEL=configuration.dueChannelId();OPEN_ID=configuration.idExtra;OCCURRENCE=configuration.occurrenceExtra;
@@ -318,7 +323,7 @@ final class ReminderStore {
    if(value.has("occurrenceId")&&!value.getString("occurrenceId").equals(occurrence)){
     if(occurrence!=null||!value.optBoolean("untaggedAlarm"))return;
    }
-   occurrence=value.optString("occurrenceId",null);
+   occurrence=occurrenceId(value);
    long at = value.getLong("at");
    // A superseded PendingIntent can already be in flight while an ID is
    // rescheduled. Always honor the latest persisted deadline, with no early window.
