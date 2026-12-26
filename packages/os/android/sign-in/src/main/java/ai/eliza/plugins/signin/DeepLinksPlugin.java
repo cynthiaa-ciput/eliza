@@ -19,6 +19,16 @@ public class DeepLinksPlugin extends Plugin {
   private static final Object PROCESS = new Object();
   private static DeepLinkCapture capture;
 
+  /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+  static String nullableCallString(org.json.JSONObject data, String key) {
+    Object value = data.opt(key);
+    return value instanceof String ? (String) value : null;
+  }
+  static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+    String value = nullableCallString(data, key);
+    return value == null ? fallback : value;
+  }
+
   @Override public void load() {
     Intent launch = getActivity().getIntent();
     try {
@@ -95,7 +105,7 @@ public class DeepLinksPlugin extends Plugin {
 
   @PluginMethod public void acknowledge(PluginCall call) {
     Long receipt = call.getLong("receipt");
-    String url = call.getString("url");
+    String url = nullableCallString(call.getData(), "url");
     if (receipt == null || receipt < 1 || !DeepLinkCapture.admissible(url)) {
       call.reject("receipt and url are required", "invalid");
       return;
