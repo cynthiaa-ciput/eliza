@@ -161,7 +161,7 @@ public abstract class NotificationsHostPlugin extends Plugin {
  /** Completes the renderer's handling of the exact pending tap; a completed approval Ask keeps its notice and tap.
   * `unavailable` settles a tap whose target is definitively gone, unless its receipt is still uncertain. */
  @PluginMethod public void consumeWorkflowTap(PluginCall call){noticeWork(call,"Workflow notification link was retained; retry.",()->{
-  String opened=Boolean.TRUE.equals(call.getBoolean("unavailable",false))?workflowInbox.discard(call.getString("token")):workflowInbox.consume(call.getString("token"),Boolean.TRUE.equals(call.getBoolean("discard",false)),call.getString("noticeRevision"),this::addQuestionNotice,this::requireNoticeForeground);
+  String opened=Boolean.TRUE.equals(call.getBoolean("unavailable",false))?workflowInbox.discard(CallStrings.nullableCallString(call.getData(), "token")):workflowInbox.consume(CallStrings.nullableCallString(call.getData(), "token"),Boolean.TRUE.equals(call.getBoolean("discard",false)),CallStrings.nullableCallString(call.getData(), "noticeRevision"),this::addQuestionNotice,this::requireNoticeForeground);
   if(opened!=null)manager().cancel(posterConfig().tagPrefix+opened,0);
   call.resolve();
  });}
@@ -183,12 +183,12 @@ public abstract class NotificationsHostPlugin extends Plugin {
  }
  /** Records and posts one workflow notice at most once; resolves the ledger status. */
  @PluginMethod public void postWorkflow(PluginCall call){noticeWork(call,"Workflow notification could not be confirmed. It will not be repeated automatically.",()->{
-  String status=coordinator().postStep(call.getString("operationId"),call.getString("bindingHash"),call.getObject("route"),call.getString("title"),call.getString("body"),this::requireNoticeForeground);
+  String status=coordinator().postStep(CallStrings.nullableCallString(call.getData(), "operationId"),CallStrings.nullableCallString(call.getData(), "bindingHash"),call.getObject("route"),CallStrings.nullableCallString(call.getData(), "title"),CallStrings.nullableCallString(call.getData(), "body"),this::requireNoticeForeground);
   JSObject result=new JSObject();result.put("status",status);call.resolve(result);
  });}
  /** The retained receipt for an exact notice (never posts). */
  @PluginMethod public void workflowReceipt(PluginCall call){noticeWork(call,"Workflow notification receipt is unavailable.",()->{
-  String status=delivery().receipt(call.getString("operationId"),call.getString("bindingHash"),call.getString("title"),call.getString("body"));
+  String status=delivery().receipt(CallStrings.nullableCallString(call.getData(), "operationId"),CallStrings.nullableCallString(call.getData(), "bindingHash"),CallStrings.nullableCallString(call.getData(), "title"),CallStrings.nullableCallString(call.getData(), "body"));
   JSObject result=new JSObject();result.put("status",status);call.resolve(result);
  });}
 
@@ -209,7 +209,7 @@ public abstract class NotificationsHostPlugin extends Plugin {
  @PluginMethod public void postWorkflowApproval(PluginCall call){workflowApproval(call,false);}
  @PluginMethod public void resumeWorkflowApproval(PluginCall call){workflowApproval(call,true);}
  @PluginMethod public void withdrawWorkflowApproval(PluginCall call){noticeWork(call,"Approval notification could not be withdrawn.",()->{
-  coordinator().withdrawApproval(call.getString("id"),System.currentTimeMillis());
+  coordinator().withdrawApproval(CallStrings.nullableCallString(call.getData(), "id"),System.currentTimeMillis());
   call.resolve();
  });}
 
@@ -217,7 +217,7 @@ public abstract class NotificationsHostPlugin extends Plugin {
   Object expiry=call.getData().get("expiresAt");
   if(!(expiry instanceof Integer||expiry instanceof Long))throw new IllegalArgumentException("Expected an approval expiry");
   long expiresAt=((Number)expiry).longValue(),now=System.currentTimeMillis();
-  String id=call.getString("id"),binding=call.getString("bindingHash");
+  String id=CallStrings.nullableCallString(call.getData(), "id"),binding=CallStrings.nullableCallString(call.getData(), "bindingHash");
   JSONObject route=call.getObject("route");
   NoticeCoordinator notices=coordinator();
   JSONObject owner=NoticeOwner.fromRoute(route);
@@ -248,7 +248,7 @@ public abstract class NotificationsHostPlugin extends Plugin {
   channels.retain(current);out.put("channels",values);out.put("scope",scope());call.resolve(out);
  }catch(RuntimeException error){call.reject("Notification delivery settings could not be read");}}
  @PluginMethod public void openChannelSettings(PluginCall call){try{
-  foreground();String key=channels.key(call.getString("id"));
+  foreground();String key=channels.key(CallStrings.nullableCallString(call.getData(), "id"));
   if(key==null||manager().getNotificationChannel(key)==null){call.reject("This notification channel is no longer available");return;}
   getActivity().startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getContext().getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,key));
   JSObject out=new JSObject();out.put("status","opened");call.resolve(out);
@@ -260,7 +260,7 @@ public abstract class NotificationsHostPlugin extends Plugin {
  @PluginMethod public void notificationApps(PluginCall call){try{foreground();JSObject out=new JSObject();out.put("apps",new JSArray(requireMirror().apps(getContext()).toString()));call.resolve(out);}catch(NotificationMirrorPolicy.Rejected rejected){call.reject(rejected.getMessage());}catch(Exception failure){call.reject("Notification app choices are unavailable");}}
  @PluginMethod public void setNotificationPolicy(PluginCall call){try{foreground();call.resolve(new JSObject(requireMirror().update(getContext(),call.getData()).toString()));}catch(NotificationMirrorPolicy.Rejected rejected){call.reject(rejected.getMessage());}catch(Exception failure){call.reject("Notification settings changed or could not be saved. Refresh Settings.");}}
  @PluginMethod public void resumeCrossApp(PluginCall call){try{
-  foreground();call.resolve(new JSObject(requireMirror().resumeAt(getContext(),call.getString("expectedRevision")).toString()));
+  foreground();call.resolve(new JSObject(requireMirror().resumeAt(getContext(),CallStrings.nullableCallString(call.getData(), "expectedRevision")).toString()));
  }catch(Exception failure){call.reject("Notification collection could not be resumed");}}
  @PluginMethod public void openNotificationAccess(PluginCall call){try{
   foreground();NotificationMirror mirror=requireMirror();
@@ -269,7 +269,7 @@ public abstract class NotificationsHostPlugin extends Plugin {
   JSObject out=new JSObject();out.put("status","opened");call.resolve(out);
  }catch(Exception failure){call.reject("Android notification access settings are unavailable");}}
  @PluginMethod public void notificationHistory(PluginCall call){try{foreground();JSObject out=new JSObject();out.put("items",new JSArray(requireMirror().history(getContext()).toString()));call.resolve(out);}catch(Exception failure){call.reject("Local notification history is unavailable");}}
- @PluginMethod public void clearNotificationHistory(PluginCall call){try{foreground();requireMirror().clearHistoryBoundary(getContext(),call.getString("expectedRevision"));call.resolve();}catch(Exception failure){call.reject("Local notification history could not be cleared");}}
+ @PluginMethod public void clearNotificationHistory(PluginCall call){try{foreground();requireMirror().clearHistoryBoundary(getContext(),CallStrings.nullableCallString(call.getData(), "expectedRevision"));call.resolve();}catch(Exception failure){call.reject("Local notification history could not be cleared");}}
 
  /** Own rows (newest first), then the newest allowed cross-app rows. A mirror failure leaves only own rows. */
  @PluginMethod public void list(PluginCall call){try{
@@ -290,8 +290,8 @@ public abstract class NotificationsHostPlugin extends Plugin {
  }catch(Exception error){call.reject("Notifications could not be read");}}
  @PluginMethod public void open(PluginCall call){try{
   foreground();
-  if("external".equals(call.getString("source"))){requireMirror().action(getContext(),call.getString("id"),call.getString("revision"),true);call.resolve();return;}
-  StatusBarNotification row=resolve(call.getString("id"));
+  if("external".equals(CallStrings.nullableCallString(call.getData(), "source"))){requireMirror().action(getContext(),CallStrings.nullableCallString(call.getData(), "id"),CallStrings.nullableCallString(call.getData(), "revision"),true);call.resolve();return;}
+  StatusBarNotification row=resolve(CallStrings.nullableCallString(call.getData(), "id"));
   if(row==null||locked()||row.getNotification().visibility==Notification.VISIBILITY_SECRET||row.getNotification().contentIntent==null){call.reject("This notification is no longer available to open");return;}
   row.getNotification().contentIntent.send();
   if((row.getNotification().flags&Notification.FLAG_AUTO_CANCEL)!=0)manager().cancel(row.getTag(),row.getId());
@@ -299,8 +299,8 @@ public abstract class NotificationsHostPlugin extends Plugin {
  }catch(Exception error){call.reject("This notification could not be opened");}}
  @PluginMethod public void dismiss(PluginCall call){try{
   foreground();
-  if("external".equals(call.getString("source"))){requireMirror().action(getContext(),call.getString("id"),call.getString("revision"),false);JSObject out=new JSObject();out.put("status","requested");call.resolve(out);return;}
-  StatusBarNotification row=resolve(call.getString("id"));
+  if("external".equals(CallStrings.nullableCallString(call.getData(), "source"))){requireMirror().action(getContext(),CallStrings.nullableCallString(call.getData(), "id"),CallStrings.nullableCallString(call.getData(), "revision"),false);JSObject out=new JSObject();out.put("status","requested");call.resolve(out);return;}
+  StatusBarNotification row=resolve(CallStrings.nullableCallString(call.getData(), "id"));
   if(row==null){call.resolve();return;}
   if(!row.isClearable()){call.reject("This ongoing notification cannot be dismissed");return;}
   manager().cancel(row.getTag(),row.getId());call.resolve();
