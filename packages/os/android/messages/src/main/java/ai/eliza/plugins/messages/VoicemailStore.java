@@ -346,9 +346,14 @@ public final class VoicemailStore {
   * {@code deleted}, {@code conflict} (gone meanwhile), {@code unknown} (marked but still listed, or
   * no answer) or, without the voicemail grant or dialer role, {@code permission-required}.
   */
+ /** The staged voicemail id; an explicit JSON null is no id, not an id named "null". */
+ static String stagedId(JSONObject staged) {
+  Object value = staged.opt("id");
+  return value instanceof String text ? text : null;
+ }
  public static JSObject dispatchDeletion(Context context, JSONObject staged, java.util.function.BooleanSupplier writable) {
   JSObject value = new JSObject();
-  long id = staged == null ? -1 : row(staged.optString("id", null));
+  long id = staged == null ? -1 : row(stagedId(staged));
   boolean reviewed = staged != null && staged.has("witness");
   String witness = reviewed && staged.opt("witness") instanceof String ? staged.optString("witness") : null;
   String status;

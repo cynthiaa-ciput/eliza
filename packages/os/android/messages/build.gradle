@@ -40,6 +40,7 @@ dependencies {
 
     // JVM tests of the reviewed-send journal, page cursor and provider mapping.
     testImplementation "junit:junit:$junitVersion"
+    testImplementation 'org.json:json:20250517'
     // SmsProviderReader against fake SMS/MMS providers under Android shadows.
     testImplementation "org.robolectric:robolectric:4.16.1"
 
