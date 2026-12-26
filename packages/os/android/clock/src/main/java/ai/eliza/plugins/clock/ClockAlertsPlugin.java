@@ -18,6 +18,16 @@ import org.json.JSONArray;
 public final class ClockAlertsPlugin extends Plugin {
     private final ClockPendingTaps pending = new ClockPendingTaps();
 
+    /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+    static String nullableCallString(org.json.JSONObject data, String key) {
+      Object value = data.opt(key);
+      return value instanceof String ? (String) value : null;
+    }
+    static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+      String value = nullableCallString(data, key);
+      return value == null ? fallback : value;
+    }
+
     private void accept(Intent intent) {
         if (intent == null || !ClockAlerts.OPEN.equals(intent.getAction())) return;
         Uri data = intent.getData();
@@ -81,7 +91,7 @@ public final class ClockAlertsPlugin extends Plugin {
     }
 
     @PluginMethod public void consumeTap(PluginCall call) {
-        String token = call.getString("token");
+        String token = nullableCallString(call.getData(), "token");
         ClockAlertReceiver.WORK.execute(() -> {
             try {
                 if (token != null) {
