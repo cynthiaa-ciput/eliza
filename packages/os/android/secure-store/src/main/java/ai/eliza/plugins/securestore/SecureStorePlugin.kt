@@ -13,6 +13,11 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import java.util.concurrent.Executors
 
 @CapacitorPlugin(name = "ElizaSecureStore")
+
+/** Capacitor getString delegates to JSONObject.getString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+internal fun nullableCallString(data: org.json.JSONObject, key: String): String? =
+    data.opt(key) as? String
+
 open class SecureStorePlugin : Plugin() {
     private val mutationWorker = Executors.newSingleThreadExecutor()
     @Volatile private var closed = false
@@ -74,7 +79,7 @@ open class SecureStorePlugin : Plugin() {
     @PluginMethod
     fun get(call: PluginCall) {
         val slots = slots(call) ?: return
-        call.resolve(when (val reading = slots.read(Caller.RendererCaller, call.getString("key"))) {
+        call.resolve(when (val reading = slots.read(Caller.RendererCaller, nullableCallString(call.data, "key"))) {
             is SecureSlots.Present -> JSObject().apply {
                 put("ok", true)
                 put("value", reading.value())
@@ -87,22 +92,22 @@ open class SecureStorePlugin : Plugin() {
 
     @PluginMethod
     fun set(call: PluginCall) {
-        val key = call.getString("key") ?: ""
-        val value = call.getString("value") ?: ""
+        val key = nullableCallString(call.data, "key") ?: ""
+        val value = nullableCallString(call.data, "value") ?: ""
         mutate(call, key, value) { it.write(Caller.RendererCaller, key, value) }
     }
 
     @PluginMethod
     fun remove(call: PluginCall) {
-        val key = call.getString("key") ?: ""
+        val key = nullableCallString(call.data, "key") ?: ""
         mutate(call, key, null) { it.remove(Caller.RendererCaller, key) }
     }
 
     @PluginMethod
     fun compareAndExchange(call: PluginCall) {
-        val key = call.getString("key") ?: ""
-        val expected = call.getString("expected")
-        val value = call.getString("value")
+        val key = nullableCallString(call.data, "key") ?: ""
+        val expected = nullableCallString(call.data, "expected")
+        val value = nullableCallString(call.data, "value")
         mutate(call, key, value) { it.compareAndExchange(Caller.RendererCaller, key, expected, value) }
     }
 
