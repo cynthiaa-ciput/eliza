@@ -93,10 +93,17 @@ public final class OwnedCaptures {
     return row;
   }
 
+  /** A saved receipt's capture id; an explicit JSON null is no id, not a capture named "null". */
+  static String savedId(JSONObject receipt) throws org.json.JSONException {
+    Object value = receipt.opt("id");
+    if (!(value instanceof String text)) throw new org.json.JSONException("saved capture id is missing");
+    return text;
+  }
+
   /** Never inserts a second row for an operation whose first attempt was reserved. */
   private Result recover(String operation, JSONObject receipt, byte[] bytes, boolean recordedReservation) throws Exception {
     if (receipt.getString("status").equals("saved"))
-      return new Result(true, receipt.getString("id"), null);
+      return new Result(true, savedId(receipt), null);
     if (receipt.getString("status").equals("failed"))
       return new Result(
           false, null, "The unfinished capture was removed. Capture it again to retry.");
