@@ -1,0 +1,20 @@
+// spec/core/protocols.md, "Story: Share canonical values across hosts and plugins"
+import { assert, it } from "@effect/vitest"
+import { buildAgentPeerSessionKey } from "../src/utils/session-key.vibe"
+
+it('Group and channel session keys stay apart per account instead of colliding across accounts (spec/core/protocols.md, "Story: Share canonical values across hosts and plugins")', () => {
+  const base = { agentId: "main", channel: "telegram", peerKind: "group", peerId: "-1001" } as const
+  assert.strictEqual(
+    buildAgentPeerSessionKey({ ...base, accountId: "acct-a" }),
+    "agent:main:telegram:acct-a:group:-1001",
+  )
+  assert.strictEqual(
+    buildAgentPeerSessionKey({ ...base, accountId: "acct-b" }),
+    "agent:main:telegram:acct-b:group:-1001",
+  )
+  assert.strictEqual(
+    buildAgentPeerSessionKey({ agentId: "main", channel: "telegram", accountId: "acct-a", peerKind: "channel", peerId: "-2002" }),
+    "agent:main:telegram:acct-a:channel:-2002",
+  )
+  assert.strictEqual(buildAgentPeerSessionKey(base), "agent:main:telegram:group:-1001")
+})

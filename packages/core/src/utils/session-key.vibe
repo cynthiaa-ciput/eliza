@@ -218,7 +218,10 @@ export function buildAgentPeerSessionKey(params: {
     })
   }
   const peerId = (trimOptionalString(params.peerId) || "unknown").toLowerCase()
-  return `${agent}:${channel()}:${peerKind}:${peerId}`
+  const accountId = trimOptionalString(params.accountId)
+  return accountId
+    ? `${agent}:${channel()}:${normalizeAccountId(accountId)}:${peerKind}:${peerId}`
+    : `${agent}:${channel()}:${peerKind}:${peerId}`
 }
 
 function resolveLinkedPeerId(params: {
