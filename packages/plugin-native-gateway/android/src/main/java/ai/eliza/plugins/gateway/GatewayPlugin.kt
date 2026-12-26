@@ -30,6 +30,12 @@ import kotlin.coroutines.suspendCoroutine
  */
 @CapacitorPlugin(name = "Gateway")
 class GatewayPlugin : Plugin() {
+    companion object {
+        /** Advertised feature names: an explicit JSON null entry is no name, not a name called "null". */
+        internal fun featureNames(values: JSONArray?): List<String> =
+            values?.let { arr -> (0 until arr.length()).mapNotNull { arr.opt(it) as? String } } ?: emptyList()
+    }
+
     private val TAG = "GatewayPlugin"
 
     private var webSocket: WebSocket? = null
@@ -526,12 +532,8 @@ class GatewayPlugin : Plugin() {
         }
 
         payload.optJSONObject("features")?.let { features ->
-            methods = features.optJSONArray("methods")?.let { arr ->
-                (0 until arr.length()).map { arr.getString(it) }
-            } ?: emptyList()
-            events = features.optJSONArray("events")?.let { arr ->
-                (0 until arr.length()).map { arr.getString(it) }
-            } ?: emptyList()
+            methods = featureNames(features.optJSONArray("methods"))
+            events = featureNames(features.optJSONArray("events"))
         }
 
         backoffMs = 800
