@@ -19,22 +19,33 @@ public final class BrowserSessionRecord {
 
   private BrowserSessionRecord() {}
 
+  /** A string field; an explicit JSON null is absent, not the word "null". */
+  private static String text(JSONObject input, String key, String fallback) {
+    Object value = input.opt(key);
+    return value instanceof String text ? text : fallback;
+  }
+
+  private static String text(JSONArray input, int index, String fallback) {
+    Object value = input.opt(index);
+    return value instanceof String text ? text : fallback;
+  }
+
   /** Canonical restorable form with optional visit times on the retained history URLs. */
   public static JSONObject normalize(JSONObject input) throws Exception {
     List<String> history = new ArrayList<>();
     List<BrowserSessionPolicy.Tab> tabs = new ArrayList<>();
     JSONArray rawHistory = input.optJSONArray("history"), rawTabs = input.optJSONArray("tabs");
     if (rawHistory != null)
-      for (int i = 0; i < rawHistory.length(); i++) history.add(rawHistory.optString(i, null));
+      for (int i = 0; i < rawHistory.length(); i++) history.add(text(rawHistory, i, null));
     if (rawTabs != null)
       for (int i = 0; i < rawTabs.length(); i++) {
         JSONObject tab = rawTabs.optJSONObject(i);
         if (tab == null) continue;
-        tabs.add(new BrowserSessionPolicy.Tab(tab.optString("id", null), tab.optString("url", null),
-            tab.optString("title", ""), tab.optBoolean("private", false)));
+        tabs.add(new BrowserSessionPolicy.Tab(text(tab, "id", null), text(tab, "url", null),
+            text(tab, "title", ""), tab.optBoolean("private", false)));
       }
     BrowserSessionPolicy.Snapshot saved =
-        BrowserSessionPolicy.restore(tabs, history, input.optString("cur", ""));
+        BrowserSessionPolicy.restore(tabs, history, text(input, "cur", ""));
     JSONArray rows = new JSONArray();
     for (BrowserSessionPolicy.Tab tab : saved.tabs)
       rows.put(new JSONObject().put("id", tab.id).put("url", tab.url).put("title", tab.title));
