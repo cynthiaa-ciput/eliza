@@ -1,0 +1,16 @@
+// spec/core/protocols.md, "Story: Share canonical values across hosts and plugins"
+import { assert, describe, it } from "@effect/vitest"
+import { describeUserReference } from "../src/utils/reference-echo.vibe"
+
+describe("describeUserReference quoted-name fallback", () => {
+  it("falls back instead of emitting an ambiguous quoted reference", () => {
+    assert.strictEqual(describeUserReference('Alice "admin"', "target"), "target")
+    assert.strictEqual(describeUserReference("Alice\tBob", "target"), "target")
+    assert.strictEqual(describeUserReference("Alice\nBob", "target"), "target")
+  })
+
+  it("still quotes a plain name-shaped reference", () => {
+    assert.strictEqual(describeUserReference("Alice", "target"), '"Alice"')
+    assert.strictEqual(describeUserReference("  Alice Smith  ", "target"), '"Alice Smith"')
+  })
+})
