@@ -11,6 +11,11 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** Common image-listener bridge; a product may register a custom plugin-name alias. */
 @CapacitorPlugin(name="ElizaSense")
 public class SensePlugin extends Plugin {
+    /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+    static String nullableCallString(org.json.JSONObject data, String key) {
+      Object value = data.opt(key);
+      return value instanceof String ? (String) value : null;
+    }
     private final long bridgeGeneration = SenseListenerClient.nextInvocationBridge();
     private volatile boolean destroyed;
     private SenseListenerClient client() { return new SenseListenerClient(getActivity() == null ? getContext() : getActivity()); }
@@ -84,7 +89,7 @@ public class SensePlugin extends Plugin {
     @PluginMethod public void bindInvocationSession(PluginCall call) {
         try {
             Integer generation = call.getInt("generation");
-            if (!destroyed) client().bindInvocationSession(bridgeGeneration, generation == null ? 0 : generation, call.getString("bindingId"), call.getString("sessionKey"));
+            if (!destroyed) client().bindInvocationSession(bridgeGeneration, generation == null ? 0 : generation, nullableCallString(call.getData(), "bindingId"), nullableCallString(call.getData(), "sessionKey"));
             call.resolve();
         }
         catch (IllegalArgumentException invalid) { call.reject(invalid.getMessage()); }
@@ -92,24 +97,24 @@ public class SensePlugin extends Plugin {
     @PluginMethod public void discardProtectedPowerInvocation(PluginCall call) {
         Integer generation = call.getInt("generation");
         if (!destroyed) client().discardProtectedPowerInvocation(bridgeGeneration, generation == null ? 0 : generation,
-                call.getString("bindingId"), call.getString("sessionKey"));
+                nullableCallString(call.getData(), "bindingId"), nullableCallString(call.getData(), "sessionKey"));
         call.resolve();
     }
     @PluginMethod public void claimProtectedPowerLaunch(PluginCall call) {
         Integer generation = call.getInt("generation");
         Bundle result = client().claimProtectedPowerLaunch(bridgeGeneration, generation == null ? 0 : generation,
-                call.getString("bindingId"), call.getString("sessionKey"), call.getString("accountRef"),
+                nullableCallString(call.getData(), "bindingId"), nullableCallString(call.getData(), "sessionKey"), nullableCallString(call.getData(), "accountRef"),
                 !destroyed && getActivity() != null && getActivity().hasWindowFocus() && !getActivity().isFinishing() && !getActivity().isDestroyed());
         JSObject out = new JSObject(); out.put("assistant", result.getBoolean("assistant")); out.put("invocation", result.getString("invocation")); out.put("locked", result.getBoolean("locked")); call.resolve(out);
     }
     @PluginMethod public void discardProtectedPowerLaunch(PluginCall call) {
         Integer generation = call.getInt("generation");
         client().discardProtectedPowerLaunch(bridgeGeneration, generation == null ? 0 : generation,
-                call.getString("bindingId"), call.getString("sessionKey")); call.resolve();
+                nullableCallString(call.getData(), "bindingId"), nullableCallString(call.getData(), "sessionKey")); call.resolve();
     }
     @PluginMethod public void takeInvocation(PluginCall call) {
         Integer generation = call.getInt("generation");
-        Bundle result=client().takeInvocation(bridgeGeneration, generation == null ? 0 : generation, call.getString("bindingId"), call.getString("sessionKey"), !destroyed && getActivity()!=null && getActivity().hasWindowFocus() && !getActivity().isFinishing() && !getActivity().isDestroyed());
+        Bundle result=client().takeInvocation(bridgeGeneration, generation == null ? 0 : generation, nullableCallString(call.getData(), "bindingId"), nullableCallString(call.getData(), "sessionKey"), !destroyed && getActivity()!=null && getActivity().hasWindowFocus() && !getActivity().isFinishing() && !getActivity().isDestroyed());
         JSObject out=new JSObject();out.put("assistant",result.getBoolean("assistant"));out.put("invocation",result.getString("invocation"));out.put("locked",result.getBoolean("locked"));call.resolve(out);
     }
 }
