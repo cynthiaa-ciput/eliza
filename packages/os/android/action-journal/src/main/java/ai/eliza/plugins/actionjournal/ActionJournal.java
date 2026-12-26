@@ -162,12 +162,18 @@ public final class ActionJournal {
   * unknown, and without a native dispatch claim. Each leaves a small tombstone in {@code evicted}
   * so the proposal can never be reserved again. Reserved, applying and unknown entries stay.
   */
+ /** A terminal status that may retire: a real status other than unknown. An explicit JSON null
+  * (or absent) status is unknown, not a settled status named "null". */
+ static boolean settledStatus(JSONObject entry) {
+  return entry.opt("status") instanceof String status && !"unknown".equals(status);
+ }
+
  private JSONArray evictSettled(String scope, JSONArray index, int count, JSONArray evicted) throws Exception {
   JSONArray kept = new JSONArray();
   for (int i = 0; i < index.length(); i++) {
    String listedId = index.getString(i);
    JSONObject entry = evicted.length() < count ? storedEntry(scope, listedId) : null;
-   if (entry != null && "terminal".equals(entry.optString("phase")) && !"unknown".equals(entry.optString("status")) && !entry.has("nativeDispatchClaim")) {
+   if (entry != null && "terminal".equals(entry.optString("phase")) && settledStatus(entry) && !entry.has("nativeDispatchClaim")) {
     evicted.put(new JSONObject().put("proposalId", listedId).put("operationId", entry.getString("operationId")).put("operationHash", entry.getString("operationHash"))
      .put("phase", "evicted").put("status", entry.getString("status")));
    } else kept.put(listedId);
