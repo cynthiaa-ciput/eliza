@@ -102,12 +102,17 @@ public final class MailBackgroundDelivery {
  public void releaseUnadmittedAttempt(long attempt){synchronized(host.lock()){
   if(attempts.get()==attempt&&admittedAttempt!=attempt)settleSelection(attempts.incrementAndGet());
  }}
+ /** JSONObject.optString reads an explicit JSON null as the word \"null\"; absent and explicit-null fields are both no value here. */
+ static String nullableString(org.json.JSONObject data, String key, String fallback) {
+   Object value = data.opt(key);
+   return value instanceof String ? (String) value : fallback;
+ }
  private static String cloudId(String value){if(value==null||!value.matches("[A-Za-z0-9_-]{1,128}"))throw new SecurityException("Cloud owner required");return value;}
  private String accountRef(String user,String organization){return new JSONArray().put("cloud").put(config.environment).put(user).put(organization).toString();}
  private String credential(String credentialId)throws Exception{
   if(host.resetPending())throw new SecurityException("Reset pending");
   String raw=direct.readCredential();if(raw==null)throw new SecurityException("Cloud sign-in required");
-  if(credentialId==null||!credentialId.equals(new JSONObject(raw).optString("credentialId",null)))throw new SecurityException("Cloud credential changed");
+  if(credentialId==null||!credentialId.equals(nullableString(new JSONObject(raw), "credentialId", null)))throw new SecurityException("Cloud credential changed");
   return raw;
  }
  private LeaseBinding leaseBinding(String credentialId,String userId,String organizationId)throws Exception{
@@ -151,7 +156,7 @@ public final class MailBackgroundDelivery {
    verify(binding,guard);
    synchronized(host.lock()){
     guard.check();JSONObject previous=saved();
-    if(previous!=null){JSONObject before=previous.getJSONObject("binding");boolean same=true;for(String field:SAME_SELECTION)same&=before.optString(field).equals(binding.getString(field));if(same){settleSelection(attempt);scheduler.schedule(before.getString("generation"));return engine(before).status();}}
+    if(previous!=null){JSONObject before=previous.getJSONObject("binding");boolean same=true;for(String field:SAME_SELECTION)same&=nullableString(before, field, "").equals(binding.getString(field));if(same){settleSelection(attempt);scheduler.schedule(before.getString("generation"));return engine(before).status();}}
     poster.cancelAll();scheduler.cancel();host.writeState(MailHistoryReconciliation.initial(binding).toString());settleSelection(attempt);scheduler.schedule(binding.getString("generation"));return engine(binding).status();
    }
   }catch(Exception failure){
@@ -224,11 +229,11 @@ public final class MailBackgroundDelivery {
   if(lease==null){
    JSONObject me=new JSONObject(get(binding,USER_ROUTE,guard));if(!me.getBoolean("success"))throw new SecurityException("Cloud identity unavailable");
    JSONObject user=direct.verifiedIdentity(me.getJSONObject("data"));
-   if(!binding.getString("userId").equals(user.optString("userId",null))||!binding.getString("organizationId").equals(user.optString("organizationId",null)))throw new SecurityException("Cloud owner changed");
+   if(!binding.getString("userId").equals(nullableString(user, "userId", null))||!binding.getString("organizationId").equals(nullableString(user, "organizationId", null)))throw new SecurityException("Cloud owner changed");
   }
   // The accounts route answers with a bare array, not a success/data wrapper.
   JSONArray accounts=new JSONArray(get(binding,ACCOUNTS_ROUTE,guard));if(accounts.length()>128)throw new IOException("Too many Google accounts");boolean found=false;
-  for(int i=0;i<accounts.length();i++){JSONObject account=accounts.getJSONObject(i);if(!binding.getString("grantId").equals(account.optString("connectionId"))||!account.optBoolean("connected"))continue;JSONArray caps=account.getJSONArray("grantedCapabilities");for(int j=0;j<caps.length();j++)if(config.readCapability.equals(caps.getString(j)))found=true;}
+  for(int i=0;i<accounts.length();i++){JSONObject account=accounts.getJSONObject(i);if(!binding.getString("grantId").equals(nullableString(account, "connectionId", ""))||!account.optBoolean("connected"))continue;JSONArray caps=account.getJSONArray("grantedCapabilities");for(int j=0;j<caps.length();j++)if(config.readCapability.equals(caps.getString(j)))found=true;}
   guard.check();if(!found)throw new SecurityException("Mail grant unavailable");
  }
  /**
@@ -301,6 +306,6 @@ public final class MailBackgroundDelivery {
   }
  }
  private void requireTap(JSONObject binding,String token)throws Exception {
-  if(token==null||!token.equals(engine(binding).pending().optString("token",null)))throw new SecurityException("Gmail tap changed");
+  if(token==null||!token.equals(nullableString(engine(binding).pending(), "token", null)))throw new SecurityException("Gmail tap changed");
  }
 }
