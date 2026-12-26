@@ -28,6 +28,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class CloudDeviceAccount {
+ /** An explicit null revocation lease is no lease, never a lease named "null". */
+ static String dutyLease(JSONObject duty) {
+  return duty.isNull("lease") ? null : duty.optString("lease", null);
+ }
  private static final Pattern OPAQUE = Pattern.compile("[A-Za-z0-9._~-]{43,128}");
  private static final Pattern ID = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
  private static final Object LOCK = new Object();
@@ -826,7 +830,7 @@ public final class CloudDeviceAccount {
 
  private static boolean sameDuty(JSONObject left, JSONObject right) throws Exception {
   return left.getString("token").equals(right.getString("token"))
-      && Objects.equals(left.optString("lease", null), right.optString("lease", null));
+      && Objects.equals(dutyLease(left), dutyLease(right));
  }
 
  private JSONArray duties() throws Exception {
@@ -844,7 +848,7 @@ public final class CloudDeviceAccount {
     if (owed.length() == 0) return;
     duty = owed.getJSONObject(0);
    }
-   String token = duty.getString("token"), lease = duty.optString("lease", null);
+   String token = duty.getString("token"), lease = dutyLease(duty);
    if (!opaque(token) || (lease != null && !LEASE_REFRESH.matcher(lease).matches())) throw new IOException("Invalid stored device credential");
    if (canonical(duty)) {
     if (send("DELETE", SIGN_OUT, null, token, 204, 401).status() != 204 && lease != null) send("DELETE", LEASE_PATH, null, lease, 204, 401);
