@@ -59,6 +59,15 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "ElizaSignIn")
 public class ElizaSignInPlugin extends Plugin {
+  /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word \"null\"; absent and explicit-null fields are both no value here. */
+  static String nullableCallString(org.json.JSONObject data, String key) {
+    Object value = data.opt(key);
+    return value instanceof String ? (String) value : null;
+  }
+  static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+    String value = nullableCallString(data, key);
+    return value == null ? fallback : value;
+  }
   private static final String TAG = "ElizaSignIn";
   private static final class Attempt {
     final int number;
@@ -168,7 +177,7 @@ public class ElizaSignInPlugin extends Plugin {
 
   @PluginMethod public void serviceInfo(PluginCall call) {
     if (registration == null) { reject(call, Failure.REJECTED); return; }
-    readiness.service(call.getString("environment"), service -> {
+    readiness.service(nullableCallString(call.getData(), "environment"), service -> {
       JSObject answer = new JSObject().put("outcome", service.outcome.name().toLowerCase(Locale.ROOT));
       if (service.body != null) answer.put("service", CodeSignIn.object(service.body).optJSONObject("service"));
       call.resolve(answer);
@@ -189,7 +198,7 @@ public class ElizaSignInPlugin extends Plugin {
   }
 
   @PluginMethod public void reauthenticate(PluginCall call) {
-    switch (call.getString("method", "")) {
+    switch (nullableCallString(call.getData(), "method", "")) {
       case "email" -> startCode(call, Method.EMAIL_CODE, true);
       case "sms" -> startCode(call, Method.SMS_CODE, true);
       case "google" -> startGoogle(call, Method.GOOGLE_BROWSER, true);
@@ -245,7 +254,7 @@ public class ElizaSignInPlugin extends Plugin {
 
   @PluginMethod public void verify(PluginCall call) {
     Integer number = call.getInt("attempt");
-    String code = call.getString("code"), factor = call.getString("method");
+    String code = nullableCallString(call.getData(), "code"), factor = nullableCallString(call.getData(), "method");
     if (number == null || !SignInPolicy.validCode(code)) { reject(call, Failure.INVALID_INPUT); return; }
     Attempt attempt;
     boolean second;
@@ -331,7 +340,7 @@ public class ElizaSignInPlugin extends Plugin {
   private void startCode(PluginCall call, Method method, boolean reauthenticating) {
     SignInRegistration.Environment environment = environment(call);
     if (environment == null) return;
-    String raw = call.getString(method == Method.SMS_CODE ? "phone" : "email");
+    String raw = nullableCallString(call.getData(), method == Method.SMS_CODE ? "phone" : "email");
     String destination = raw == null ? null : method == Method.SMS_CODE ? raw.trim() : raw.trim().toLowerCase(Locale.ROOT);
     if (!SignInPolicy.validDestination(method, destination)) { reject(call, Failure.INVALID_INPUT); return; }
     long allowedAt;
@@ -682,7 +691,7 @@ public class ElizaSignInPlugin extends Plugin {
 
   private SignInRegistration.Environment environment(PluginCall call) {
     if (registration == null) { reject(call, Failure.REJECTED); return null; }
-    SignInRegistration.Environment environment = registration.environment(call.getString("environment"));
+    SignInRegistration.Environment environment = registration.environment(nullableCallString(call.getData(), "environment"));
     if (environment == null) reject(call, Failure.INVALID_INPUT);
     return environment;
   }
