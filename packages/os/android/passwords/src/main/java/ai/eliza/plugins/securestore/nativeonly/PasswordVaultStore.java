@@ -297,9 +297,13 @@ public class PasswordVaultStore {
     if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null || !(uri.getRawPath() == null || uri.getRawPath().isEmpty() || uri.getRawPath().equals("/")) || uri.getPort() < -1 || uri.getPort() > 65535) throw new IOException("Use an HTTPS website address without a path");
     return new URI("https", null, uri.getHost().toLowerCase(Locale.ROOT), uri.getPort() == 443 ? -1 : uri.getPort(), null, null, null).toASCIIString();
   }
+  /** A vault text field: an explicit JSON null is absent, not the word "null". */
+  static String textField(JSONObject item, String key) {
+    return item.isNull(key) ? "" : item.optString(key, "");
+  }
   public synchronized JSONArray list() throws Exception {
     JSONArray records = load(), summaries = new JSONArray();
-    for (int i = 0; i < records.length(); i++) { JSONObject item = records.getJSONObject(i); summaries.put(new JSONObject().put("id",item.getString("id")).put("origin",item.optString("origin","")).put("username",item.getString("username"))); }
+    for (int i = 0; i < records.length(); i++) { JSONObject item = records.getJSONObject(i); summaries.put(new JSONObject().put("id",item.getString("id")).put("origin",textField(item,"origin")).put("username",item.getString("username"))); }
     checkDevice(); return summaries;
   }
   /** Facets of a record; single-origin records are bound to their web origin. */
@@ -307,7 +311,7 @@ public class PasswordVaultStore {
     List<String> facets = new ArrayList<>();
     JSONArray stored = item.optJSONArray("bindings");
     if (stored != null) for (int i = 0; i < stored.length(); i++) facets.add(stored.getString(i));
-    else if (!item.optString("origin","").isEmpty()) facets.add(item.getString("origin"));
+    else if (!textField(item,"origin").isEmpty()) facets.add(textField(item,"origin"));
     return facets;
   }
   /**
@@ -333,7 +337,7 @@ public class PasswordVaultStore {
     return value.substring(0, end);
   }
   private static String entryLabel(JSONObject item, List<String> facets) throws Exception {
-    String label = item.optString("label", "");
+    String label = textField(item, "label");
     return label.isEmpty() ? derivedLabel(facets.isEmpty() ? item.getString("username") : facets.get(0)) : label;
   }
   /** One native export snapshot. Contains passwords: never return it through a bridge or log it. */
