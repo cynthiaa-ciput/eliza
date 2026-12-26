@@ -5,6 +5,15 @@ import com.getcapacitor.*;
 import com.getcapacitor.annotation.PermissionCallback;
 /** Host subclasses and registers this bridge; all reminder effects remain owned by one engine. */
 public abstract class ReminderPlugin extends Plugin {
+ /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+ static String nullableCallString(org.json.JSONObject data, String key) {
+   Object value = data.opt(key);
+   return value instanceof String ? (String) value : null;
+ }
+ static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+   String value = nullableCallString(data, key);
+   return value == null ? fallback : value;
+ }
  private final ReminderConfiguration configuration;
  private final SecureStringStore.Factory secureFactory;
  private volatile ReminderEngine engine;
@@ -88,16 +97,16 @@ public abstract class ReminderPlugin extends Plugin {
   });
  }
  @PluginMethod public void consumeReminderTap(PluginCall call) {
-  reminderWork(call, "Reminder link changed or could not be saved. Refresh and retry.", () -> { reminderTaps().consume(call.getString("token")); call.resolve(); });
+  reminderWork(call, "Reminder link changed or could not be saved. Refresh and retry.", () -> { reminderTaps().consume(nullableCallString(call.getData(), "token")); call.resolve(); });
  }
  @PluginMethod public void releaseReminderQuestion(PluginCall call) {
-  reminderWork(call,"Reminder question could not be retained. Retry after unlocking.",()->{reminderTaps().releaseQuestion(call.getString("token"));call.resolve();});
+  reminderWork(call,"Reminder question could not be retained. Retry after unlocking.",()->{reminderTaps().releaseQuestion(nullableCallString(call.getData(), "token"));call.resolve();});
  }
  @PluginMethod public void dismissReminderTap(PluginCall call) {
-  reminderWork(call, "Reminder link could not be dismissed. Refresh and retry.", () -> { reminderTaps().dismiss(call.getString("token")); call.resolve(); });
+  reminderWork(call, "Reminder link could not be dismissed. Refresh and retry.", () -> { reminderTaps().dismiss(nullableCallString(call.getData(), "token")); call.resolve(); });
  }
  @PluginMethod public void scheduleReminder(PluginCall call) {
-  String id = call.getString("id", ""), title = call.getString("title", ""), body = call.getString("body", "");
+  String id = nullableCallString(call.getData(), "id", ""), title = nullableCallString(call.getData(), "title", ""), body = nullableCallString(call.getData(), "body", "");
   Double at = number(call, "at");
   if (!ReminderStore.validId(id) || title.trim().isEmpty() || title.length() > 200 || body.length() > 4000 || at == null || !Double.isFinite(at) || at > Long.MAX_VALUE) {
    reminderResult(call, "failed", "Enter a valid reminder ID, title, and date"); return;
@@ -119,35 +128,35 @@ public abstract class ReminderPlugin extends Plugin {
    org.json.JSONObject timing=ReminderStore.explicitTiming(call.getData(),at.longValue(),call.getObject("recurrence"));
    if(!ReminderStore.noAlert(timing)&&!engine().store.allowed(engine().context)){reminderResult(call,"permission-denied","Enable app notifications and its "+configuration.channelName+" (due) channel in Android settings");return;}
    final org.json.JSONObject saved;
-   try{saved=engine().store.schedule(engine().context,call.getString("id"),call.getString("title"),call.getString("body",""),at.longValue(),call.getObject("recurrence"),timing);}
+   try{saved=engine().store.schedule(engine().context,nullableCallString(call.getData(), "id"),nullableCallString(call.getData(), "title"),nullableCallString(call.getData(), "body",""),at.longValue(),call.getObject("recurrence"),timing);}
    catch(ReminderStore.StorageFull full){reminderResult(call,"storage-full","Reminder storage is full. Complete or cancel an existing reminder before adding another.");return;}
-   JSObject value=new JSObject();value.put("status",saved.getString("status"));value.put("id",call.getString("id"));value.put("at",at.longValue());value.put("mode",saved.getString("mode"));
+   JSObject value=new JSObject();value.put("status",saved.getString("status"));value.put("id",nullableCallString(call.getData(), "id"));value.put("at",at.longValue());value.put("mode",saved.getString("mode"));
    if(timing!=null)value.put("dueAt",saved.getLong("dueAt")).put("alertMinutes",saved.get("alertMinutes"));
    value.put("message",ReminderStore.noAlert(saved)?"Saved on this device without an alert.":"Saved on this device. Android may delay this reminder to conserve battery.");call.resolve(value);
   } catch (RuntimeException | org.json.JSONException error) { reminderResult(call, "failed", "The reminder could not be saved or scheduled"); }
  }
  /** Undated to-do. Stable statuses: saved, storage-full, failed. No alarm or notification. */
  @PluginMethod public void saveTodo(PluginCall call) {
-  try{org.json.JSONObject saved=engine().store.saveTodo(engine().context,call.getString("id",""),call.getString("title",""),call.getString("body",""));JSObject value=new JSObject();value.put("status","saved");value.put("id",saved.getString("id"));value.put("target",engine().store.selected(engine().context,saved.getString("id")));value.put("mode","none");value.put("message","Saved on this device as a to-do without a date or alert.");call.resolve(value);}
+  try{org.json.JSONObject saved=engine().store.saveTodo(engine().context,nullableCallString(call.getData(), "id",""),nullableCallString(call.getData(), "title",""),nullableCallString(call.getData(), "body",""));JSObject value=new JSObject();value.put("status","saved");value.put("id",saved.getString("id"));value.put("target",engine().store.selected(engine().context,saved.getString("id")));value.put("mode","none");value.put("message","Saved on this device as a to-do without a date or alert.");call.resolve(value);}
   catch(ReminderStore.StorageFull full){reminderResult(call,"storage-full","Reminder storage is full. Complete or cancel an existing reminder before adding another.");}
   catch(RuntimeException|org.json.JSONException error){reminderResult(call,"failed","The to-do could not be saved");}
  }
  @PluginMethod public void todoDecision(PluginCall call) {
-  try{call.resolve(JSObject.fromJSONObject(engine().store.todoDecision(engine().context,call.getObject("target"),call.getString("action"))));}
+  try{call.resolve(JSObject.fromJSONObject(engine().store.todoDecision(engine().context,call.getObject("target"),nullableCallString(call.getData(), "action"))));}
   catch(RuntimeException|org.json.JSONException error){call.reject("To-do changed or could not be saved. Refresh before retrying.");}
  }
  @PluginMethod public void reminderDecision(PluginCall call) {
-  try { call.resolve(JSObject.fromJSONObject(engine().store.decide(engine().context,call.getString("id"),call.getString("occurrenceId"),call.getString("action")))); }
+  try { call.resolve(JSObject.fromJSONObject(engine().store.decide(engine().context,nullableCallString(call.getData(), "id"),nullableCallString(call.getData(), "occurrenceId"),nullableCallString(call.getData(), "action")))); }
   catch(RuntimeException|org.json.JSONException error){reminderResult(call,"failed","The reminder action could not be saved");}
  }
  @PluginMethod public void selectedReminder(PluginCall call) {
-  try{call.resolve(JSObject.fromJSONObject(engine().store.selected(engine().context,call.getString("id"))));}catch(RuntimeException|org.json.JSONException error){call.reject("Selected reminder is unavailable");}
+  try{call.resolve(JSObject.fromJSONObject(engine().store.selected(engine().context,nullableCallString(call.getData(), "id"))));}catch(RuntimeException|org.json.JSONException error){call.reject("Selected reminder is unavailable");}
  }
  @PluginMethod public void reminderOperationReceipt(PluginCall call) {
-  try{call.resolve(JSObject.fromJSONObject(engine().store.operationReceipt(engine().context,call.getString("operationId"),call.getString("bindingHash"),call.getObject("operation"))));}catch(RuntimeException|org.json.JSONException error){call.reject("Reminder receipt binding unavailable");}
+  try{call.resolve(JSObject.fromJSONObject(engine().store.operationReceipt(engine().context,nullableCallString(call.getData(), "operationId"),nullableCallString(call.getData(), "bindingHash"),call.getObject("operation"))));}catch(RuntimeException|org.json.JSONException error){call.reject("Reminder receipt binding unavailable");}
  }
  @PluginMethod public void operateReminder(PluginCall call) {
-  try{call.resolve(JSObject.fromJSONObject(engine().store.operate(engine().context,call.getString("operationId"),call.getString("bindingHash"),call.getObject("operation"))));}
+  try{call.resolve(JSObject.fromJSONObject(engine().store.operate(engine().context,nullableCallString(call.getData(), "operationId"),nullableCallString(call.getData(), "bindingHash"),call.getObject("operation"))));}
   catch(ReminderStore.OperationsFull full){call.reject("Too many reminder changes are waiting for review. Nothing was changed.");}
   catch(RuntimeException|org.json.JSONException error){call.reject("Reminder operation could not be confirmed; review saved state before retrying");}
  }
@@ -158,13 +167,13 @@ public abstract class ReminderPlugin extends Plugin {
  @PluginMethod public void cancelReminder(PluginCall call) {
   try {
    org.json.JSONObject target=call.getObject("target");
-   if(target==null||!target.getString("reminderId").equals(call.getString("id")))throw new IllegalArgumentException("Reviewed target required");
+   if(target==null||!target.getString("reminderId").equals(nullableCallString(call.getData(), "id")))throw new IllegalArgumentException("Reviewed target required");
    org.json.JSONObject operation=new org.json.JSONObject().put("type","reminder_cancel").put("target",target);
-   org.json.JSONObject response=engine().store.operate(engine().context,call.getString("operationId"),call.getString("bindingHash"),operation);
+   org.json.JSONObject response=engine().store.operate(engine().context,nullableCallString(call.getData(), "operationId"),nullableCallString(call.getData(), "bindingHash"),operation);
    reminderResult(call,"succeeded".equals(response.optString("status"))?"cancelled":"unknown","");
   } catch (RuntimeException | org.json.JSONException error) { call.reject("Cancellation requires the exact reviewed target; inspect saved state before retrying"); }
  }
  private void reminderResult(PluginCall call, String status, String message) {
-  JSObject value = new JSObject(); value.put("id", call.getString("id", "")); value.put("status", status); value.put("mode", "inexact"); value.put("message", message); call.resolve(value);
+  JSObject value = new JSObject(); value.put("id", nullableCallString(call.getData(), "id", "")); value.put("status", status); value.put("mode", "inexact"); value.put("message", message); call.resolve(value);
  }
 }
