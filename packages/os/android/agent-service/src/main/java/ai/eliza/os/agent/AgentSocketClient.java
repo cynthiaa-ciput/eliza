@@ -217,9 +217,11 @@ public final class AgentSocketClient {
     }
   }
 
-  private static Result result(JSONObject result) throws JSONException {
+  static Result result(JSONObject result) throws JSONException {
     Object encoded = result.opt("bodyBase64");
+    // An explicit null body is no body, never the four bytes of the word null.
     byte[] body = encoded instanceof String base64 ? Base64.getDecoder().decode(base64)
+      : result.isNull("body") ? new byte[0]
       : result.optString("body", "").getBytes(StandardCharsets.UTF_8);
     return new Result(result.getInt("status"), headers(result.optJSONObject("headers")), body);
   }
