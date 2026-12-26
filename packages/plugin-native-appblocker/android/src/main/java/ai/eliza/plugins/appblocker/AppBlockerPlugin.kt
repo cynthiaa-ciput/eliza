@@ -12,6 +12,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.time.Instant
+import org.json.JSONArray
 
 @CapacitorPlugin(name = "ElizaAppBlocker")
 class AppBlockerPlugin : Plugin() {
@@ -19,6 +20,18 @@ class AppBlockerPlugin : Plugin() {
     // so it is exercisable by an instrumented androidTest without a Capacitor
     // Bridge (issue #9967).
     private val installedAppsReader by lazy { InstalledAppsReader(context) }
+
+    internal companion object {
+        /** An explicit null entry names no app, never an app named "null". */
+        fun normalizedPackageNames(explicitPackageNames: JSONArray?): List<String> = buildList {
+            if (explicitPackageNames == null) return@buildList
+            for (index in 0 until explicitPackageNames.length()) {
+                if (explicitPackageNames.isNull(index)) continue
+                val value = explicitPackageNames.optString(index).trim()
+                if (value.isNotEmpty()) add(value)
+            }
+        }.distinct().sorted()
+    }
 
     @PluginMethod
     override fun checkPermissions(call: PluginCall) {
@@ -82,18 +95,7 @@ class AppBlockerPlugin : Plugin() {
             return
         }
 
-        val explicitPackageNames = call.data.optJSONArray("packageNames")
-        val normalizedPackageNames = buildList {
-            if (explicitPackageNames == null) return@buildList
-            for (index in 0 until explicitPackageNames.length()) {
-                val value = explicitPackageNames.optString(index).trim()
-                if (value.isNotEmpty()) {
-                    add(value)
-                }
-            }
-        }
-            .distinct()
-            .sorted()
+        val normalizedPackageNames = normalizedPackageNames(call.data.optJSONArray("packageNames"))
 
         if (normalizedPackageNames.isEmpty()) {
             call.resolve(

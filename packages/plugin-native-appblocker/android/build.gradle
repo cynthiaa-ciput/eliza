@@ -54,6 +54,7 @@ dependencies {
     implementation "androidx.core:core-ktx:$androidxCoreVersion"
 
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20250517"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     // core + runner for the on-device installed-apps read test (issue #9967).
     androidTestImplementation "androidx.test:core:1.5.0"
