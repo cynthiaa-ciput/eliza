@@ -40,6 +40,12 @@ internal class SurfaceControlChannel(
     private data class WatchedEffect(val documentId: String, val sequence: Long, val scope: String)
     private var watchedEffect: WatchedEffect? = null
 
+    internal companion object {
+        /** An explicit null documentId is no document, never a document named "null". */
+        fun documentIdOf(data: JSONObject): String =
+            if (data.isNull("documentId")) "" else data.optString("documentId")
+    }
+
     init {
         val world = WebViewCompat.getExecutionWorld(webView, "eliza-surface-control-v1")
         WebViewCompat.addWebMessageListener(
@@ -48,7 +54,7 @@ internal class SurfaceControlChannel(
             if (!mainFrame || origin.scheme !in setOf("http", "https")) return@addWebMessageListener
             val data = try { JSONObject(message.data ?: return@addWebMessageListener) }
                 catch (_: Exception) { return@addWebMessageListener }
-            val incomingDocument = data.optString("documentId")
+            val incomingDocument = documentIdOf(data)
             if (incomingDocument.isBlank()) return@addWebMessageListener
             if (data.optBoolean("ready")) {
                 if (documentId != incomingDocument) interrupt("The browser document changed")
