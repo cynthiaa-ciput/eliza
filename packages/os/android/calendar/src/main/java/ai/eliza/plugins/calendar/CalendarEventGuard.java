@@ -25,7 +25,7 @@ public final class CalendarEventGuard {
    byte[] bytes=MessageDigest.getInstance("SHA-256").digest(canonical.toString().getBytes(StandardCharsets.UTF_8));StringBuilder digest=new StringBuilder();for(byte b:bytes)digest.append(String.format(java.util.Locale.ROOT,"%02x",b&255));revision=digest.toString();
   }
   boolean direct(String accountName,String localName){return accountName.equals(calendar.getAsString("account_name"))&&CalendarContract.ACCOUNT_TYPE_LOCAL.equals(calendar.getAsString("account_type"))&&localName.equals(calendar.getAsString("name"))&&number(calendar,"calendar_access_level")>=CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR&&number(event,"allDay")==0&&number(event,"deleted")==0&&number(event,"hasAlarm")==0&&number(event,"hasAttendeeData")==0&&event.get("original_id")==null&&event.get("original_sync_id")==null&&empty(event,"rrule")&&empty(event,"rdate")&&empty(event,"exrule")&&empty(event,"exdate")&&event.get("dtend")!=null;}
-  boolean visible(JSONObject expected){return expected!=null&&same(expected.optString("title",""),event,"title")&&same(expected.optString("body",""),event,"description")&&same(expected.optString("location",""),event,"eventLocation")&&expected.optLong("begin",-1)==number(event,"dtstart")&&expected.optLong("end",-1)==number(event,"dtend");}
+  boolean visible(JSONObject expected){return expected!=null&&same(expectedText(expected,"title"),event,"title")&&same(expectedText(expected,"body"),event,"description")&&same(expectedText(expected,"location"),event,"eventLocation")&&expected.optLong("begin",-1)==number(event,"dtstart")&&expected.optLong("end",-1)==number(event,"dtend");}
   /** The calendar and event rows are unchanged. Attendee and reminder rows are not checked. */
   ArrayList<ContentProviderOperation> rowAssertions(){
    ArrayList<ContentProviderOperation> operations=new ArrayList<>();
@@ -42,6 +42,11 @@ public final class CalendarEventGuard {
    operations.add(ContentProviderOperation.newAssertQuery(CalendarContract.Reminders.CONTENT_URI).withSelection("event_id=?",new String[]{Long.toString(id)}).withExpectedCount(0).build());
    return operations;
   }
+ }
+ /** An expected text field; an explicit JSON null is empty, not the word "null". */
+ static String expectedText(JSONObject expected, String key) {
+  Object value = expected.opt(key);
+  return value instanceof String text ? text : "";
  }
  static String sourceRevision(ContentResolver resolver,long id,String account,String name)throws Exception {ContentValues values=read(resolver,ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI,id),CALENDAR);if(values==null||!account.equals(values.getAsString("account_name"))||!CalendarContract.ACCOUNT_TYPE_LOCAL.equals(values.getAsString("account_type"))||!name.equals(values.getAsString("name"))||number(values,"calendar_access_level")<CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR)throw new IllegalStateException("Source unavailable");return sourceDigest(values);}
  static ContentProviderOperation sourceAssertion(ContentResolver resolver,long id,String expected)throws Exception{ContentValues values=read(resolver,ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI,id),CALENDAR);if(values==null)throw new IllegalStateException();if(!expected.equals(sourceDigest(values)))throw new IllegalStateException("Source changed");return ContentProviderOperation.newAssertQuery(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI,id)).withValues(values).withExpectedCount(1).build();}
@@ -120,7 +125,7 @@ public final class CalendarEventGuard {
   }
   public boolean writable(){return number(calendar,"calendar_access_level")>=CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR;}
   public String recurrence(){return ruled()?"rule":!empty(shape(),"rdate")?"date-list":"one-off";}
-  public boolean matches(JSONObject expected){return expected.optString("title","").equals(text(selected,"title"))&&expected.optString("body","").equals(text(selected,"description"))&&expected.optString("location","").equals(text(selected,"eventLocation"));}
+  public boolean matches(JSONObject expected){return expectedText(expected,"title").equals(text(selected,"title"))&&expectedText(expected,"body").equals(text(selected,"description"))&&expectedText(expected,"location").equals(text(selected,"eventLocation"));}
   private static int instances(ContentResolver resolver,long begin,long end,String where,String[] args){
    android.net.Uri.Builder range=CalendarContract.Instances.CONTENT_URI.buildUpon();ContentUris.appendId(range,begin);ContentUris.appendId(range,end);
    int count=0;try(Cursor row=resolver.query(range.build(),new String[]{CalendarContract.Instances.EVENT_ID},where,args,null)){if(row==null)throw new IllegalStateException("Provider instances unavailable");while(count<2&&row.moveToNext())count++;}return count;
