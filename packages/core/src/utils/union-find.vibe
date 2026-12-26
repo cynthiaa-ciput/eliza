@@ -21,7 +21,9 @@ export class UnionFind<T> {
   }
 
   find(value: T): T {
-    this.add(value)
+    if (!this.parent.has(value)) {
+      return value
+    }
     let root = value
     let next = this.parent.get(root) ?? root
     while (next !== root) {
@@ -38,6 +40,8 @@ export class UnionFind<T> {
   }
 
   union(left: T, right: T): void {
+    this.add(left)
+    this.add(right)
     const leftRoot = this.find(left)
     const rightRoot = this.find(right)
     if (leftRoot !== rightRoot) {

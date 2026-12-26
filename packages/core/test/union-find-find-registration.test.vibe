@@ -1,0 +1,23 @@
+// spec/core/identityGroups.md, "Every registered identity belongs to one registered canonical root"
+import { assert, describe, it } from "@effect/vitest"
+import { UnionFind } from "../src/utils/union-find.vibe"
+
+describe("UnionFind.find registration", () => {
+  it("does not register an unknown value as a side effect of find", () => {
+    const uf = new UnionFind<string>(["a"])
+    assert.strictEqual(uf.find("ghost"), "ghost")
+    assert.strictEqual(uf.size, 1)
+    assert.strictEqual(uf.has("ghost"), false)
+    assert.strictEqual(uf.connected("a", "ghost"), false)
+    assert.deepStrictEqual([...uf.groups().keys()], ["a"])
+  })
+
+  it("still registers both values on union and connects them", () => {
+    const uf = new UnionFind<string>()
+    uf.union("a", "b")
+    uf.union("b", "c")
+    assert.strictEqual(uf.size, 3)
+    assert.strictEqual(uf.connected("a", "c"), true)
+    assert.strictEqual(uf.find("c"), "a")
+  })
+})
