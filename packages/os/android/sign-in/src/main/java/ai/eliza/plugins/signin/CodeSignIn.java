@@ -142,7 +142,7 @@ public final class CodeSignIn {
   static Checked checkedGoogle(Answer answer, String state, String verifier, long now) {
     if (!answer.ok() || !"signed_in".equals(answer.body.optString("status"))) return checked(answer, now);
     JSONObject body = answer.body, google = body.optJSONObject("google");
-    String code = body.optString("code", "");
+    String code = body.isNull("code") ? "" : body.optString("code", "");
     Account owner = account(body);
     long keyExpiresAt = SignInPolicy.instant(body.opt("expiresAt"));
     if (code.isEmpty() || owner == null || keyExpiresAt <= now) return new Checked.NotChecked(new CloudReply.Unanswered());
