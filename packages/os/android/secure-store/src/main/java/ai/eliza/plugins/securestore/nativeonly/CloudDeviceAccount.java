@@ -585,12 +585,18 @@ public final class CloudDeviceAccount {
   return snapshot != null && exchangeCode(code, snapshot);
  }
 
+ /** The pending sign-in method; an explicit JSON null is the browser default, not a method named "null". */
+ static String pendingMethod(JSONObject pending) {
+  Object value = pending.opt("method");
+  return value instanceof String text ? text : "browser";
+ }
+
  private String pendingSnapshot(String state, String method) throws Exception {
   synchronized (LOCK) {
    String snapshot = slots.read(PENDING);
    if (snapshot == null) return null;
    JSONObject pending = new JSONObject(snapshot);
-   return method.equals(pending.optString("method", "browser")) && state.equals(pending.getString("state"))
+   return method.equals(pendingMethod(pending)) && state.equals(pending.getString("state"))
        && pendingActive(pending) ? snapshot : null;
   }
  }
