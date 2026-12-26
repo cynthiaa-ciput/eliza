@@ -50,7 +50,7 @@ public final class LocalRuntimeSocket {
         return response;
       }
       if (!kind.equals("chunk")) throw new IOException("Unexpected agent stream frame");
-      byte[] bytes = Base64.decode(next.getString("dataBase64"), Base64.DEFAULT);
+      byte[] bytes = Base64.decode(chunkData(next), Base64.DEFAULT);
       if (!sse) {
         if (buffered.size() + bytes.length > bodyLimit) throw new IOException("Agent response is too large");
         buffered.write(bytes);
@@ -73,6 +73,13 @@ public final class LocalRuntimeSocket {
         if (buffered.size() + event.length() > bodyLimit) throw new IOException("Agent event is too large");
       }
     }
+  }
+
+  /** A stream chunk's base64 body; an explicit JSON null is missing data, not the word "null" decoded as bytes. */
+  static String chunkData(JSONObject next) throws IOException {
+    Object value = next.opt("dataBase64");
+    if (!(value instanceof String text)) throw new IOException("Agent stream chunk data is missing");
+    return text;
   }
 
   private static String send(LocalSocket socket, Path path, String token, String method, String route, String body, int timeout, String mode) throws Exception {
