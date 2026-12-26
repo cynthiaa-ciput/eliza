@@ -33,11 +33,8 @@ export function extractUserText(raw: string): string {
   if (hasDocumentAugmentationEnvelope(text)) {
     const withoutLanguageSuffix = text.replace(LANGUAGE_INSTRUCTION_SUFFIX, "").trimEnd()
     const bounds = lastUserRequestBounds(withoutLanguageSuffix)
-    const captured = bounds
-      ? withoutLanguageSuffix.slice(bounds.openEnd, bounds.closeStart).trim()
-      : ""
-    if (captured) {
-      text = captured
+    if (bounds) {
+      text = withoutLanguageSuffix.slice(bounds.openEnd, bounds.closeStart).trim()
     }
   }
   return text.replace(LANGUAGE_INSTRUCTION_SUFFIX, "").trim()

@@ -1,0 +1,34 @@
+// spec/core/protocols.md, "Story: Share canonical values across hosts and plugins"
+import { assert, describe, it } from "@effect/vitest"
+import {
+  extractUserText,
+  stripAugmentationForPersistence,
+} from "../src/utils/message-text.vibe"
+
+describe("message-text empty user_request envelope", () => {
+  it("returns empty text instead of the document envelope when the user_request block is blank", () => {
+    const augmented = [
+      "Answer the user request using the contextual documents below:",
+      "<document>document body that is not the user request</document>",
+      "<user_request>   </user_request>",
+      "[language instruction: reply in English]",
+    ].join("\n")
+
+    assert.strictEqual(extractUserText(augmented), "")
+    assert.strictEqual(
+      stripAugmentationForPersistence({ content: { text: augmented } }).content.text,
+      "",
+    )
+  })
+
+  it("still extracts a non-empty user request and leaves plain text unchanged", () => {
+    const augmented = [
+      "Answer the user request using the contextual documents below:",
+      "<document>doc</document>",
+      "<user_request>Real question</user_request>",
+    ].join("\n")
+
+    assert.strictEqual(extractUserText(augmented), "Real question")
+    assert.strictEqual(extractUserText("hello"), "hello")
+  })
+})
