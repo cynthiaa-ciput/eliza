@@ -141,6 +141,12 @@ public final class BrowserDownloads {
   /** The saved download list could not be read; see {@link #historyUnreadable()}. */
   private final boolean historyUnreadable;
 
+  /** A saved string field; an explicit JSON null is absent, not the word "null". */
+  static String text(JSONObject item, String key, String fallback) {
+    Object value = item.opt(key);
+    return value instanceof String text ? text : fallback;
+  }
+
   public BrowserDownloads(Context context, Config config) {
     this.context = context;
     this.config = config;
@@ -158,8 +164,8 @@ public final class BrowserDownloads {
         // Drop any private or running row from the persisted store.
         if (id == 0 || item.optBoolean("private", false) || item.optBoolean("running", false))
           continue;
-        saved.add(new BrowserDownloadPolicy.Entry(id, item.optString("name"), item.optString("origin"),
-            false, null, item.has("uri") ? item.optString("uri") : null, false,
+        saved.add(new BrowserDownloadPolicy.Entry(id, text(item, "name", ""), text(item, "origin", ""),
+            false, null, item.has("uri") ? text(item, "uri", null) : null, false,
             item.optBoolean("failed", false)));
       }
     } catch (Exception corrupt) {
