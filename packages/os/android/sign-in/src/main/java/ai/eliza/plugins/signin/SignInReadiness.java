@@ -247,10 +247,16 @@ public final class SignInReadiness {
     if (!bound) return CloudReading.NO_READING;
     JSONObject methods = body.optJSONObject("methods"), google = body.optJSONObject("google");
     if (methods == null || google == null) return CloudReading.NO_READING;
-    String serverClientId = google.optString("serverClientId", "");
+    String serverClientId = serverClientId(google);
     return CloudReading.methodsRead(new CloudMethods(
       methods.optBoolean("email", false), methods.optBoolean("sms", false), methods.optBoolean("google", false) && google.optBoolean("configured", false),
       google.optBoolean("nativeSignIn", false), !serverClientId.isBlank()));
+  }
+
+  /** The configured Google server client id; an explicit JSON null is absent, not a client named "null". */
+  static String serverClientId(JSONObject google) {
+    Object value = google.opt("serverClientId");
+    return value instanceof String text ? text : "";
   }
 
   /** {success: true, version: 1, service: {name, terms, privacy}}, each document {title, revision, sections: [{title, paragraphs[]}]}. */
