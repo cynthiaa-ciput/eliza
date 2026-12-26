@@ -21,6 +21,15 @@ import org.json.JSONObject;
  * host supplies storage namespace and MediaStore placement through {@link OwnedMediaConfig}.
  */
 public final class OwnedPhotoEdits {
+  /** An explicit null filter is the absent default "none", never a filter named "null". */
+  static String previousFilter(JSONObject previous) {
+    return previous.isNull("filter") ? "none" : previous.optString("filter", "none");
+  }
+
+  /** An explicit null cropRect is no rectangle, never the word "null". */
+  static String previousCropRect(JSONObject previous) {
+    return previous.isNull("cropRect") ? "" : previous.optString("cropRect", "");
+  }
   private final Context context;
   private final ContentResolver resolver;
   private final SharedPreferences journal;
@@ -351,7 +360,7 @@ public final class OwnedPhotoEdits {
   /** A saved record names the same crop: the same flag and the same chosen rectangle, if any. */
   private static boolean sameCrop(JSONObject previous, PhotoCrop crop) throws org.json.JSONException {
     return previous.getBoolean("crop") == crop.enabled()
-        && previous.optString("cropRect", "").equals(crop.rectKey());
+        && previousCropRect(previous).equals(crop.rectKey());
   }
   private static JSONObject putCrop(JSONObject record, PhotoCrop crop) throws org.json.JSONException {
     record.put("crop", crop.enabled());
@@ -368,7 +377,7 @@ public final class OwnedPhotoEdits {
       JSONObject previous = new JSONObject(existing);
       if (previous.optBoolean("replace") || previous.getInt("rotation") != rotation
           || !sameCrop(previous, crop)
-          || !previous.optString("filter", "none").equals(filter))
+          || !previousFilter(previous).equals(filter))
         throw new IllegalArgumentException("This save identity already has a different edit");
       return result(token);
     }
@@ -508,7 +517,7 @@ public final class OwnedPhotoEdits {
       JSONObject previous = new JSONObject(existing);
       if (!previous.optBoolean("replace") || previous.getInt("rotation") != rotation
           || !sameCrop(previous, crop)
-          || !previous.optString("filter", "none").equals(filter))
+          || !previousFilter(previous).equals(filter))
         throw new IllegalArgumentException("This save identity already has a different edit");
       return result(token);
     }
