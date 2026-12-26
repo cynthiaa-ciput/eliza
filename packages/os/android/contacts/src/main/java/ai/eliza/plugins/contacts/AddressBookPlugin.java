@@ -30,6 +30,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The address book of the AOSP telephony profile: bounded same-profile reads through
@@ -148,6 +150,12 @@ public abstract class AddressBookPlugin extends Plugin {
     }
   }
 
+  /** The list query; an explicit JSON null is no query, like an absent field. */
+  static String queryOrEmpty(JSONObject data) {
+    if (data == null || data.isNull("query")) return "";
+    try { return data.getString("query"); } catch (JSONException invalid) { return ""; }
+  }
+
   @PluginMethod
   public void status(PluginCall call) {
     JSObject out = new JSObject();
@@ -187,7 +195,7 @@ public abstract class AddressBookPlugin extends Plugin {
       worker.execute(() -> {
         try {
           if (!readable() || cancel.isCanceled() || ticket != generation.get()) throw new SecurityException();
-          JSObject result = new ContactsCatalog(getContext()).list(call.getString("query", ""), call.getInt("limit", 50), call.getString("cursor"), cancel);
+          JSObject result = new ContactsCatalog(getContext()).list(queryOrEmpty(call.getData()), call.getInt("limit", 50), call.getString("cursor"), cancel);
           android.app.Activity activity = getActivity();
           if (activity == null) {
             call.reject(closedMessage());
