@@ -203,7 +203,7 @@ public abstract class CalendarPlugin extends Plugin {
   return value;
  }
  @PluginMethod public void cancelAgent(PluginCall c){String id=c.getString("operationId","");getActivity().runOnUiThread(()->{if(id.equals(activeAgentOperation)){activeAgentOperation=null;if(deleteDialog!=null)deleteDialog.dismiss();}status(c,"cancelled");});}
- private static boolean sameAgentFields(org.json.JSONObject a,org.json.JSONObject b){for(String key:new String[]{"title","description","location","start","end","timeZone"})if(!a.optString(key).equals(b.optString(key)))return false;return true;}
+ static boolean sameAgentFields(org.json.JSONObject a,org.json.JSONObject b){for(String key:new String[]{"title","description","location","start","end","timeZone"}){String av=a.isNull(key)?"":a.optString(key);String bv=b.isNull(key)?"":b.optString(key);if(!av.equals(bv))return false;}return true;}
  /** Same native provider boundary for reviewed agent operations. No caller flag bypasses confirmation. */
  private org.json.JSONObject defaultAgentSource()throws Exception{
   long id=localCalendar();return new org.json.JSONObject().put("sourceId",Long.toString(id)).put("sourceRevision",CalendarEventGuard.sourceRevision(getContext().getContentResolver(),id,configuration.accountName,configuration.localCalendarName));
