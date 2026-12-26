@@ -333,6 +333,11 @@ public final class InferenceHost {
     return paths;
   }
 
+  /** The text to speak: an explicit JSON null is no text, not the word "null" to speak aloud. */
+  static String textOf(JSONObject request) {
+    return request.isNull("text") ? "" : request.optString("text", "");
+  }
+
   String answer(InferencePolicy.Op op, JSONObject request, SpeechRequest speech) {
     try {
       switch (op) {
@@ -345,7 +350,7 @@ public final class InferenceHost {
         case UNLOAD_PII: return unloadPii();
         case SCAN_PII: return scanPii(request);
         case SCAN_PII_BATCH: return scanPiiBatch(request);
-        case SYNTHESIZE: return synthesize(request.optString("text", ""), speech);
+        case SYNTHESIZE: return synthesize(textOf(request), speech);
         case TRANSCRIBE: return transcribe(request.optString("pcmBase64", ""), request.optInt("sampleRate", 0), speech);
         case CANCEL_SPEECH: return ok().put("signalled", signalCancel(null)).toString();
         case END_OF_TURN: return endOfTurn(request.optString("transcript", ""));
