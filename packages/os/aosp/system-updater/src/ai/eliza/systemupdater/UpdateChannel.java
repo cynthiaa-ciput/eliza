@@ -63,7 +63,7 @@ final class UpdateChannel {
                     || !device.equals(value.getString("device"))) {
                 throw new IOException("Update manifest belongs to another product");
             }
-            String sha256 = value.getString("sha256"), fingerprint = value.getString("buildFingerprint");
+            String sha256 = value.getString("sha256"), fingerprint = buildFingerprint(value);
             long size = number(value, "sizeBytes"), timestamp = number(value, "buildTimestamp");
             if (!sha256.matches("[0-9a-f]{64}") || fingerprint.length() > 4096
                     || size > 12L * 1024 * 1024 * 1024) throw new IOException("Invalid update manifest");
@@ -72,6 +72,13 @@ final class UpdateChannel {
         } catch (JSONException | IllegalArgumentException malformed) {
             throw new IOException("Invalid update manifest", malformed);
         } finally { connection.disconnect(); }
+    }
+
+    /** The manifest build fingerprint; an explicit JSON null is missing, not a build named "null". */
+    static String buildFingerprint(JSONObject value) throws JSONException {
+        Object fingerprint = value.opt("buildFingerprint");
+        if (!(fingerprint instanceof String text)) throw new JSONException("buildFingerprint is missing");
+        return text;
     }
 
     static final class DownloadDeferred extends IOException {
