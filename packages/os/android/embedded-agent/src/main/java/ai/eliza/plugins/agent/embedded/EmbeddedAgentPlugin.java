@@ -18,6 +18,11 @@ import org.json.JSONObject;
  * page needs no cleartext network access and never holds a token or credential. */
 @CapacitorPlugin(name = "EmbeddedAgent")
 public final class EmbeddedAgentPlugin extends Plugin {
+  /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+  static String nullableCallString(org.json.JSONObject data, String key) {
+    Object value = data.opt(key);
+    return value instanceof String ? (String) value : null;
+  }
   private final RuntimeRequestDispatcher requests = new RuntimeRequestDispatcher();
   private final ConcurrentHashMap<String, LocalSocket> streams = new ConcurrentHashMap<>();
   private Class<? extends EmbeddedAgentService> service;
@@ -63,7 +68,7 @@ public final class EmbeddedAgentPlugin extends Plugin {
   }
 
   @PluginMethod public void request(PluginCall call) {
-    String method = call.getString("method"), path = call.getString("path");
+    String method = nullableCallString(call.getData(), "method"), path = nullableCallString(call.getData(), "path");
     JSObject body = call.getObject("body");
     if (malformed(call, body) || !admitted(call, method, path, false)) return;
     String text = body == null ? null : body.toString();
@@ -74,9 +79,10 @@ public final class EmbeddedAgentPlugin extends Plugin {
   }
 
   @PluginMethod public void requestStream(PluginCall call) {
-    String method = call.getString("method"), path = call.getString("path");
+    String method = nullableCallString(call.getData(), "method"), path = nullableCallString(call.getData(), "path");
     JSObject body = call.getObject("body");
-    String id = call.getString("id", "");
+    String idValue = nullableCallString(call.getData(), "id");
+    String id = idValue == null ? "" : idValue;
     if (!id.matches("[A-Za-z0-9-]{8,64}") || streams.containsKey(id)) { call.reject("A new stream id is required", "INVALID_STREAM_ID"); return; }
     if (malformed(call, body) || !admitted(call, method, path, true)) return;
     String text = body == null ? null : body.toString();
@@ -114,7 +120,7 @@ public final class EmbeddedAgentPlugin extends Plugin {
   }
 
   @PluginMethod public void abort(PluginCall call) {
-    LocalSocket socket = streams.remove(call.getString("id", ""));
+    LocalSocket socket = streams.remove(nullableCallString(call.getData(), "id"));
     JSObject result = new JSObject();
     result.put("aborted", socket != null);
     if (socket != null) try { socket.close(); } catch (IOException ignored) { }
