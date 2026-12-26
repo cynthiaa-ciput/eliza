@@ -1,0 +1,45 @@
+// spec/core/batchQueue.md, "A batched call settles successful items before retrying failures"
+import { assert, it } from "@effect/vitest"
+import { BatchQueue } from "../src/index.vibe"
+
+it("a processBatch outcome list that drops or duplicates an item retries every dequeued item individually instead of losing it (spec/core/batchQueue.md, \"A batched call settles successful items before retrying failures\")", async () => {
+  const processed: string[] = []
+  const short = new BatchQueue<string>({
+    name: "batch-outcomes-short",
+    batchSize: 10,
+    drainIntervalMs: 1000,
+    getPriority: () => "normal",
+    process: async (item) => {
+      processed.push(item)
+    },
+    // Reports only the first item; "second" must not vanish with the drain.
+    processBatch: async (items) => [
+      { item: items[0]!, success: true, retryCount: 0 },
+    ],
+  })
+  short.enqueue("first")
+  short.enqueue("second")
+  assert.strictEqual(await short.drain(), 2)
+  assert.deepStrictEqual([...processed].sort(), ["first", "second"])
+  assert.strictEqual(short.size, 0)
+
+  const duplicated: string[] = []
+  const dup = new BatchQueue<string>({
+    name: "batch-outcomes-duplicated",
+    batchSize: 10,
+    drainIntervalMs: 1000,
+    getPriority: () => "normal",
+    process: async (item) => {
+      duplicated.push(item)
+    },
+    processBatch: async (items) => [
+      { item: items[0]!, success: true, retryCount: 0 },
+      { item: items[0]!, success: true, retryCount: 0 },
+    ],
+  })
+  dup.enqueue("alpha")
+  dup.enqueue("beta")
+  assert.strictEqual(await dup.drain(), 2)
+  assert.deepStrictEqual([...duplicated].sort(), ["alpha", "beta"])
+  assert.strictEqual(dup.size, 0)
+})
