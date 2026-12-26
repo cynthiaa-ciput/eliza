@@ -353,9 +353,14 @@ public final class RecordingStore {
     return record;
   }
 
+  /** A deletion receipt status: an explicit JSON null receipt is unknown, not a status named "null". */
+  static String receiptStatus(JSONObject receipts, String operation) {
+    return receipts == null || receipts.isNull(operation) ? UNKNOWN : receipts.optString(operation, UNKNOWN);
+  }
+
   private static String prior(JSONObject record, String operation) {
     JSONObject receipts = record.optJSONObject("deletionOperations");
-    return receipts == null ? UNKNOWN : receipts.optString(operation, UNKNOWN);
+    return receiptStatus(receipts, operation);
   }
 
   /** Moves a recording to the store's trash under {@code operation}. */
@@ -383,7 +388,7 @@ public final class RecordingStore {
       JSONObject record = owned(key, ownerId);
       JSONObject receipts = record.optJSONObject("deletionOperations");
       if (receipts == null) receipts = new JSONObject();
-      String prior = receipts.optString(operation, UNKNOWN);
+      String prior = receiptStatus(receipts, operation);
       // Retired operations never regain permission to delete, even after renderer death.
       if (prior.equals(RESTORED) || (deleted && (prior.equals(REMOVED) || prior.equals(PURGED))))
         return receipt(record, operation, prior);
