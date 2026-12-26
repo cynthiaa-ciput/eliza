@@ -21,6 +21,15 @@ import org.json.JSONTokener;
 
 @CapacitorPlugin(name = "ElizaAgent")
 public class AgentPlugin extends Plugin {
+  /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word \"null\"; absent and explicit-null fields are both no value here. */
+  static String nullableCallString(org.json.JSONObject data, String key) {
+    Object value = data.opt(key);
+    return value instanceof String ? (String) value : null;
+  }
+  static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+    String value = nullableCallString(data, key);
+    return value == null ? fallback : value;
+  }
   private final String owner = "screen-" + UUID.randomUUID();
   private final WalletKeyDialog wallet = new WalletKeyDialog();
   private AutoCloseable observation;
@@ -38,12 +47,12 @@ public class AgentPlugin extends Plugin {
   @PluginMethod public void restart(PluginCall call) { command(call, () -> AgentService.restart(getContext())); }
 
   @PluginMethod public void revealWalletPrivateKey(PluginCall call) {
-    wallet.reveal(getActivity(), call.getString("family"), call.getString("address"),
+    wallet.reveal(getActivity(), nullableCallString(call.getData(), "family"), nullableCallString(call.getData(), "address"),
       kind -> call.resolve(new JSObject().put("kind", kind)));
   }
 
   @PluginMethod public void importWalletPrivateKey(PluginCall call) {
-    wallet.importKey(getActivity(), call.getString("family"), result -> {
+    wallet.importKey(getActivity(), nullableCallString(call.getData(), "family"), result -> {
       JSObject reply = new JSObject().put("kind", result.kind());
       if (result.address() != null) reply.put("family", result.family()).put("address", result.address());
       call.resolve(reply);
@@ -62,7 +71,7 @@ public class AgentPlugin extends Plugin {
   }
 
   static AgentService.ScheduledMessagesReviewSelection scheduledMessagesSelection(PluginCall call) {
-    var decision = switch (call.getString("decision", "")) {
+    var decision = switch (nullableCallString(call.getData(), "decision", "")) {
       case "authorize" -> AgentService.ScheduledMessagesReviewDecision.AUTHORIZE;
       case "revoke" -> AgentService.ScheduledMessagesReviewDecision.REVOKE;
       default -> null;
@@ -72,8 +81,8 @@ public class AgentPlugin extends Plugin {
     if (decision == null || revision == null || !NativeMessagesReview.positiveWireInteger(revision) || grantExpiresAt == null ||
         (decision == AgentService.ScheduledMessagesReviewDecision.AUTHORIZE
           ? !NativeMessagesReview.positiveWireInteger(grantExpiresAt) : grantExpiresAt != 0L)) return null;
-    return new AgentService.ScheduledMessagesReviewSelection(call.getString("triggerId", ""), revision,
-      call.getString("conversationId", ""), decision, grantExpiresAt);
+    return new AgentService.ScheduledMessagesReviewSelection(nullableCallString(call.getData(), "triggerId", ""), revision,
+      nullableCallString(call.getData(), "conversationId", ""), decision, grantExpiresAt);
   }
 
   private static Long wireInteger(PluginCall call, String key) {
@@ -82,7 +91,7 @@ public class AgentPlugin extends Plugin {
   }
 
   @PluginMethod public void request(PluginCall call) {
-    String id = call.getString("id", "");
+    String id = nullableCallString(call.getData(), "id", "");
     FailCode refused = ask(call, id.isEmpty() ? UUID.randomUUID().toString() : id, false, new Listener() {
       @Override public void settled(String callId, Outcome outcome, byte[] body) {
         if (outcome.kind() == ChannelPolicy.OutcomeKind.RESPONSE) call.resolve(response(outcome.status(), body));
@@ -93,7 +102,7 @@ public class AgentPlugin extends Plugin {
   }
 
   @PluginMethod public void requestStream(PluginCall call) {
-    String id = call.getString("id", "");
+    String id = nullableCallString(call.getData(), "id", "");
     FailCode refused = ask(call, id, true, new Listener() {
       @Override public void head(String callId, long index, int status, Map<String, String> headers) {
         JSObject head = frame(callId, "head", index);
@@ -115,13 +124,13 @@ public class AgentPlugin extends Plugin {
   }
 
   @PluginMethod public void abort(PluginCall call) {
-    call.resolve(new JSObject().put("aborted", AgentService.channel().abort(owner, call.getString("id", ""))));
+    call.resolve(new JSObject().put("aborted", AgentService.channel().abort(owner, nullableCallString(call.getData(), "id", ""))));
   }
 
   @PluginMethod public void subscribeEvents(PluginCall call) {
-    String id = call.getString("id", "");
-    Topic topic = topic(call.getString("topic", ""));
-    FailCode refused = topic == null ? FailCode.ROUTE_REFUSED : AgentService.channel().subscribe(owner, id, topic, call.getString("clientId", owner), new Listener() {
+    String id = nullableCallString(call.getData(), "id", "");
+    Topic topic = topic(nullableCallString(call.getData(), "topic", ""));
+    FailCode refused = topic == null ? FailCode.ROUTE_REFUSED : AgentService.channel().subscribe(owner, id, topic, nullableCallString(call.getData(), "clientId", owner), new Listener() {
       @Override public void event(String callId, long index, JSONObject event) {
         JSObject heard = frame(callId, "event", index);
         heard.put("event", event);
@@ -144,7 +153,7 @@ public class AgentPlugin extends Plugin {
   }
 
   @PluginMethod public void archiveRecovery(PluginCall call) {
-    int archived = AgentService.archiveRecovery(getContext(), call.getString("reviewToken", ""));
+    int archived = AgentService.archiveRecovery(getContext(), nullableCallString(call.getData(), "reviewToken", ""));
     JSObject answer = new JSObject();
     if (archived < 0) answer.put("kind", "unavailable");
     else answer.put("kind", "archived").put("archivedCount", archived);
@@ -172,7 +181,7 @@ public class AgentPlugin extends Plugin {
     Object body = call.getData().opt("body");
     String text = body == null || body == JSONObject.NULL ? null : body instanceof String plain ? JSONObject.quote(plain) : body.toString();
     byte[] bytes = text == null ? null : text.getBytes(StandardCharsets.UTF_8);
-    return AgentService.channel().ask(owner, id, call.getString("method", ""), call.getString("path", ""), streamed, bytes, headers(call), listener);
+    return AgentService.channel().ask(owner, id, nullableCallString(call.getData(), "method", ""), nullableCallString(call.getData(), "path", ""), streamed, bytes, headers(call), listener);
   }
 
   private static Map<String, Object> headers(PluginCall call) {
