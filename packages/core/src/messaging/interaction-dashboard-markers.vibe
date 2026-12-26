@@ -64,15 +64,26 @@ function workflowBodyToPlainText(body: string): string | null {
 }
 
 function degradeWidgetBlocks(text: string): string {
-  return replaceDashboardBlocks(
-    replaceDashboardBlocks(
-      text,
-      "CHECKLIST",
-      (body) => checklistBodyToPlainText(body) ?? body.trim(),
-    ),
-    "WORKFLOW",
-    (body) => workflowBodyToPlainText(body) ?? body.trim(),
-  )
+  // A widget nested inside another widget of the same kind leaves the inner
+  // block behind after one pass: the outer body is not JSON, so it is kept
+  // verbatim and only becomes a well-formed block once the inner closing
+  // marker is consumed. Repeat until stable (bounded) so no dashboard
+  // markup leaks into plain text.
+  let current = text
+  for (let pass = 0; pass < 8; pass += 1) {
+    const next = replaceDashboardBlocks(
+      replaceDashboardBlocks(
+        current,
+        "CHECKLIST",
+        (body) => checklistBodyToPlainText(body) ?? body.trim(),
+      ),
+      "WORKFLOW",
+      (body) => workflowBodyToPlainText(body) ?? body.trim(),
+    )
+    if (next === current) break
+    current = next
+  }
+  return current
 }
 
 function replaceDashboardBlocks(
