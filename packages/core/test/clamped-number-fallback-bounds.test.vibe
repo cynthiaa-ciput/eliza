@@ -1,0 +1,43 @@
+// spec/core/protocols.md, "Story: Share canonical values across hosts and plugins"
+import { assert, describe, it } from "@effect/vitest"
+import {
+  parseClampedFloat,
+  parseClampedInteger,
+} from "../src/utils/number-parsing.vibe"
+
+describe("clamped number fallback bounds", () => {
+  it("clamps an out-of-bounds fallback for empty or invalid float input", () => {
+    assert.strictEqual(
+      parseClampedFloat("", { min: 0, max: 10, fallback: 99 }),
+      10,
+    )
+    assert.strictEqual(
+      parseClampedFloat("nope", { min: 0, max: 10, fallback: -5 }),
+      0,
+    )
+  })
+
+  it("clamps an out-of-bounds fallback for empty or invalid integer input", () => {
+    assert.strictEqual(
+      parseClampedInteger("", { min: 0, max: 10, fallback: 99 }),
+      10,
+    )
+    assert.strictEqual(
+      parseClampedInteger("1.5", { min: 0, max: 10, fallback: -5 }),
+      0,
+    )
+  })
+
+  it("keeps in-bounds fallbacks and still clamps parsed values", () => {
+    assert.strictEqual(
+      parseClampedFloat("", { min: 0, max: 10, fallback: 4 }),
+      4,
+    )
+    assert.strictEqual(
+      parseClampedFloat("42", { min: 0, max: 10, fallback: 4 }),
+      10,
+    )
+    assert.strictEqual(parseClampedInteger("-3", { min: 0, max: 10 }), 0)
+    assert.strictEqual(parseClampedFloat("", { min: 0, max: 10 }), undefined)
+  })
+})
