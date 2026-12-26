@@ -733,10 +733,15 @@ public final class CloudDeviceAccount {
   return true;
  }
 
+ /** The credential an acknowledgement replaces: an explicit JSON null replaces none, not a token named "null". */
+ static String replacesOf(JSONObject acknowledged) {
+  return acknowledged.isNull("replaces") ? null : acknowledged.optString("replaces", null);
+ }
+
  private boolean promote(JSONObject acknowledged) throws Exception {
   String stored = slots.read(CREDENTIAL);
   JSONObject current = stored == null ? null : new JSONObject(stored);
-  String replaces = acknowledged.optString("replaces", null);
+  String replaces = replacesOf(acknowledged);
   acknowledged.remove("replaces");
   if (replaces == null) {
    if (current != null && !holdsToken(current, acknowledged)) oweRevocation(duty(current));
