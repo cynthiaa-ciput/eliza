@@ -306,6 +306,13 @@ public class PaymentCardVaultStore {
     return PaymentCardRecords.putCardRecord(records, id, input == null ? null : input.delegate, now);
   }
 
+  /** One stored card record id; an explicit JSON null is corrupt like an absent id, not a card named "null". */
+  static String recordId(JSONObject record) throws JSONException {
+    Object raw = record.opt("id");
+    if (!(raw instanceof String id)) throw new JSONException("id is missing");
+    return id;
+  }
+
   // ---- Persistent store operations ----
 
   /** Metadata-only summaries for UI listing. Never includes PAN, CVV, PIN, notes, or recovery codes. */
@@ -321,7 +328,7 @@ public class PaymentCardVaultStore {
     JSONArray records = load();
     checkDevice();
     for (int i = 0; i < records.length(); i++)
-      if (records.getJSONObject(i).getString("id").equals(id)) return PaymentCardRecords.editableOf(records.getJSONObject(i));
+      if (recordId(records.getJSONObject(i)).equals(id)) return PaymentCardRecords.editableOf(records.getJSONObject(i));
     return null;
   }
 
@@ -345,7 +352,7 @@ public class PaymentCardVaultStore {
       boolean current = false;
       for (int i = 0; i < records.length(); i++) {
         JSONObject item = records.getJSONObject(i);
-        if (item.getString("id").equals(id)) current = item.optLong("revision", 0) == expectedRevision;
+        if (recordId(item).equals(id)) current = item.optLong("revision", 0) == expectedRevision;
       }
       if (!current) throw new PasswordVaultStore.RevisionConflict();
     }
@@ -357,7 +364,7 @@ public class PaymentCardVaultStore {
   private static int currentRecord(JSONArray records, String id, Long expectedRevision) throws Exception {
     for (int index = 0; index < records.length(); index++) {
       JSONObject record = records.getJSONObject(index);
-      if (!record.getString("id").equals(id)) continue;
+      if (!recordId(record).equals(id)) continue;
       if (expectedRevision == null || record.optLong("revision", 0) == expectedRevision) return index;
       break;
     }
