@@ -92,14 +92,14 @@ public final class NoticeTapInbox<I> {
   if(failed>0&&!pending.has("token"))throw new IllegalStateException("Uncaptured notice tap retained");
   while(pending.optBoolean("question")){
    notices.attach(pending);if(pending.has("notice"))break;
-   routes.settleQuestion(pending.getString("token"),false);pending=routes.pending();
+   routes.settleQuestion(text(pending,"token"),false);pending=routes.pending();
   }
   return pending;
  }
  /** Storage worker: settles the exact pending tap the renderer found definitively unavailable (its target
   * is gone). A tap whose receipt is still uncertain stays. Returns the notice ID whose OS notice the host cancels. */
  public String discard(String token)throws Exception{
-  if(token==null||!token.equals(routes.pending().optString("token")))throw new IllegalStateException("Pending tap changed");
+  if(!tokenMatches(token,routes.pending()))throw new IllegalStateException("Pending tap changed");
   return routes.discard(token);
  }
  /** Storage worker: completes the renderer's handling of the exact pending tap. `discard` returns an
@@ -108,16 +108,20 @@ public final class NoticeTapInbox<I> {
   * notice ID whose OS notice the host cancels, or null when nothing is cancelled. */
  public String consume(String token,boolean discard,String noticeRevision,QuestionNotice notices,Foreground foreground)throws Exception{
   JSONObject pending=routes.pending();
-  if(token==null||!token.equals(pending.optString("token")))throw new IllegalStateException("Pending tap changed");
+  if(!tokenMatches(token,pending))throw new IllegalStateException("Pending tap changed");
   boolean question=pending.optBoolean("question");
   if(discard){if(!question)throw new IllegalStateException("Tap purpose changed");routes.settleQuestion(token,true);return null;}
   if(question){
    notices.attach(pending);JSONObject notice=pending.optJSONObject("notice");
-   if(notice==null||!notice.getString("revision").equals(noticeRevision))throw new IllegalStateException("Question notice changed");
+   if(notice==null||!text(notice,"revision").equals(noticeRevision))throw new IllegalStateException("Question notice changed");
   }else if(noticeRevision!=null)throw new IllegalStateException("Tap purpose changed");
   foreground.require();
-  String operationId=pending.getString("operationId");
+  String operationId=text(pending,"operationId");
   if(question&&NoticeDelivery.approvalId(operationId)){routes.releaseApprovalQuestion(token);return null;}
   routes.consume(token);return operationId;
  }
+ /** One pending-tap text field; an explicit JSON null is missing like an absent field, not the word "null" consumed as an operation. */
+ static String text(JSONObject value,String field){Object raw=value.opt(field);if(!(raw instanceof String text))throw new IllegalStateException("Pending tap changed");return text;}
+ /** Whether {@code token} names the pending tap; an explicit JSON null token matches nothing, not a caller token spelled null. */
+ static boolean tokenMatches(String token,JSONObject pending){return token!=null&&token.equals(pending.opt("token"));}
 }
