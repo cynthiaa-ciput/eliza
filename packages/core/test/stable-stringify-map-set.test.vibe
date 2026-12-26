@@ -1,0 +1,34 @@
+// spec/core/protocols.md, "Story: Share canonical values across hosts and plugins"
+import { assert, describe, it } from "@effect/vitest"
+import { stableStringify } from "../src/utils/deterministic.vibe"
+
+describe("stableStringify Map and Set values", () => {
+  it("does not collapse a Map or Set to an empty object", () => {
+    assert.notStrictEqual(
+      stableStringify({ m: new Map([["x", 1]]) }),
+      stableStringify({ m: {} }),
+    )
+    assert.notStrictEqual(
+      stableStringify({ s: new Set([1, 2]) }),
+      stableStringify({ s: {} }),
+    )
+  })
+
+  it("is independent of Map entry and Set insertion order", () => {
+    assert.strictEqual(
+      stableStringify(new Map([["b", 2], ["a", 1]])),
+      stableStringify(new Map([["a", 1], ["b", 2]])),
+    )
+    assert.strictEqual(
+      stableStringify(new Set([2, 1])),
+      stableStringify(new Set([1, 2])),
+    )
+  })
+
+  it("leaves plain JSON values unchanged", () => {
+    assert.strictEqual(
+      stableStringify({ b: 1, a: [3, { d: 4, c: 5 }] }),
+      '{"a":[3,{"c":5,"d":4}],"b":1}',
+    )
+  })
+})

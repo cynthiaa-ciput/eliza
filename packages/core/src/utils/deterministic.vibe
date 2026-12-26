@@ -109,6 +109,28 @@ function sortStable(value: unknown): unknown {
     return value
   }
 
+  if (value instanceof Map) {
+    const entries = [...value.entries()].map(
+      ([key, nestedValue]) => [sortStable(key), sortStable(nestedValue)] as const,
+    )
+    entries.sort(([left], [right]) => {
+      const leftText = JSON.stringify(left)
+      const rightText = JSON.stringify(right)
+      return leftText < rightText ? -1 : leftText > rightText ? 1 : 0
+    })
+    return { $map: entries }
+  }
+
+  if (value instanceof Set) {
+    const entries = [...value.values()].map((entry) => sortStable(entry))
+    entries.sort((left, right) => {
+      const leftText = JSON.stringify(left)
+      const rightText = JSON.stringify(right)
+      return leftText < rightText ? -1 : leftText > rightText ? 1 : 0
+    })
+    return { $set: entries }
+  }
+
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
