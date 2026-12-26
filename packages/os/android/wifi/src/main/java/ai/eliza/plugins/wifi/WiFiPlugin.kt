@@ -64,6 +64,11 @@ import java.util.concurrent.atomic.AtomicBoolean
         ),
     ],
 )
+
+/** Capacitor getString delegates to JSONObject.getString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+internal fun nullableCallString(data: org.json.JSONObject, key: String): String? =
+    data.opt(key) as? String
+
 open class WiFiPlugin : Plugin() {
     private val wifiManager: WifiManager?
         get() = context.applicationContext
@@ -324,14 +329,14 @@ open class WiFiPlugin : Plugin() {
             call.reject("CHANGE_WIFI_STATE permission is required")
             return
         }
-        val ssid = call.getString("ssid")?.trim()
+        val ssid = nullableCallString(call.data, "ssid")?.trim()
         if (ssid.isNullOrEmpty()) {
             call.reject("ssid is required")
             return
         }
-        val password = call.getString("password")
+        val password = nullableCallString(call.data, "password")
         val hidden = call.getBoolean("hidden") ?: false
-        val security = call.getString("security")
+        val security = nullableCallString(call.data, "security")
         val manager = wifiManager
         if (manager == null) {
             call.reject("Wi-Fi service is unavailable on this device")
@@ -406,11 +411,11 @@ open class WiFiPlugin : Plugin() {
 
     @PluginMethod
     fun addNetworkWithApproval(call: PluginCall) {
-        val password = call.getString("password")
+        val password = nullableCallString(call.data, "password")
         // The call stays saved while the system dialog is open; keep the passphrase out of it.
         call.data.remove("password")
         if (!admitted(call)) return
-        val ssid = call.getString("ssid")?.trim()
+        val ssid = nullableCallString(call.data, "ssid")?.trim()
         if (ssid.isNullOrEmpty()) {
             call.reject("ssid is required")
             return
@@ -420,7 +425,7 @@ open class WiFiPlugin : Plugin() {
             return
         }
         val suggestion = try {
-            WiFiConnectionRequests.build(ssid, password, call.getBoolean("hidden") ?: false, call.getString("security"))
+            WiFiConnectionRequests.build(ssid, password, call.getBoolean("hidden") ?: false, nullableCallString(call.data, "security"))
         } catch (error: IllegalArgumentException) {
             // error-policy:J3 Invalid SSIDs, passphrases and security types reject before the system dialog opens.
             call.reject("Invalid Wi-Fi connection options: ${error.message}", "INVALID_ARGUMENT", error)
@@ -478,7 +483,7 @@ open class WiFiPlugin : Plugin() {
             bridge.releaseCall(call)
             return
         }
-        val ssid = call.getString("ssid")?.trim()
+        val ssid = nullableCallString(call.data, "ssid")?.trim()
         if (ssid.isNullOrEmpty()) {
             endApprovedJoin()
             call.reject("ssid is required")
