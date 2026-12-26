@@ -54,6 +54,11 @@ public final class NativeNotificationProjection {
         this.inbox = new NativeNotificationInbox(root, owner, shade::post, sync, this::requireCurrent);
     }
 
+    /** The cursor epoch: an explicit JSON null is no epoch, not an epoch named "null". */
+    static String epochOf(JSONObject cursor) {
+        return cursor.isNull("nativeEpoch") ? null : cursor.optString("nativeEpoch", null);
+    }
+
     public void connect() {
         long connection = generation.incrementAndGet();
         later(() -> {
@@ -62,7 +67,7 @@ public final class NativeNotificationProjection {
             inbox.beginBaseline();
             requireCurrent(connection);
             watching = agent.watch(frame -> later(() -> live(connection, frame)));
-            String epoch = inbox.pageCursor().optString("nativeEpoch", null);
+            String epoch = epochOf(inbox.pageCursor());
             crawl(connection);
             if (epoch != null && inbox.matchesEpoch(epoch)) reconcile(connection, epoch);
         });
