@@ -41,15 +41,15 @@ final class JournalStore {
                 for (int i = 0; i < entries.length(); i++) {
                     JSONObject entry = entries.getJSONObject(i);
                     if (entry.length() != 3) throw new IOException("Unknown recovered candidate format");
-                    recovered.add(new UpdateJournal.RecoveredCandidate(entry.getString("source"),
-                            entry.getString("target"), entry.getString("sha256")));
+                    recovered.add(new UpdateJournal.RecoveredCandidate(text(entry, "source"),
+                            text(entry, "target"), text(entry, "sha256")));
                 }
             }
-            String spentFinishNonce = schema == 5 ? value.getString("spentFinishNonce") : "";
+            String spentFinishNonce = schema == 5 ? text(value, "spentFinishNonce") : "";
             if (schema == 5 && spentFinishNonce.isEmpty()) throw new IOException("Missing spent finish nonce");
-            UpdateJournal.Phase phase = UpdateJournal.Phase.valueOf(value.getString("phase"));
-            return new UpdateJournal(phase, value.getString("source"), value.getString("target"),
-                    value.getString("sha256"), value.getString("boot"),
+            UpdateJournal.Phase phase = UpdateJournal.Phase.valueOf(text(value, "phase"));
+            return new UpdateJournal(phase, text(value, "source"), text(value, "target"),
+                    text(value, "sha256"), text(value, "boot"),
                     schema >= 3 ? value.getLong("targetTimestamp") : 0, recovered,
                     schema >= 4 ? value.getBoolean("withdrawn") : phase == UpdateJournal.Phase.RECOVERY_INTENT,
                     spentFinishNonce);
@@ -59,6 +59,13 @@ final class JournalStore {
         } catch (JSONException | IllegalArgumentException malformed) {
             throw new IOException("Update journal needs review", malformed);
         }
+    }
+
+    /** One journal text field; an explicit JSON null is corrupt like an absent field, not the word "null". */
+    static String text(JSONObject value, String field) throws JSONException {
+        Object raw = value.opt(field);
+        if (!(raw instanceof String text)) throw new JSONException(field + " is missing");
+        return text;
     }
 
     /** Whether {@code journal} can be written at all, checked before an engine call whose outcome it must record. */
