@@ -32,6 +32,11 @@ import kotlin.math.tan
 
 @CapacitorPlugin(name = "ElizaCanvas")
 class CanvasPlugin : Plugin() {
+    internal companion object {
+        /** An explicit null text command is no text, never the word "null" drawn. */
+        fun canvasText(args: JSONObject): String =
+            if (args.isNull("text")) "" else args.optString("text", "")
+    }
 
     private val canvases = mutableMapOf<String, ManagedCanvas>()
     private var nextCanvasId = 1
@@ -1109,7 +1114,7 @@ class CanvasPlugin : Plugin() {
                         }
                     }
                     "text" -> {
-                        val textStr = args.optString("text", "")
+                        val textStr = canvasText(args)
                         val posJson = args.optJSONObject("position")
                         val styleJson = args.optJSONObject("style")
                         if (textStr.isNotEmpty() && posJson != null && styleJson != null) {
