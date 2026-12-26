@@ -60,6 +60,15 @@ import java.util.*;
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 public abstract class BrowserTabHostPlugin extends Plugin {
+ /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+ static String nullableCallString(org.json.JSONObject data, String key) {
+   Object value = data.opt(key);
+   return value instanceof String ? (String) value : null;
+ }
+ static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+   String value = nullableCallString(data, key);
+   return value == null ? fallback : value;
+ }
  /** The host's installed identity. Called once, when the plugin loads. */
  protected abstract BrowserTabHostConfig tabHostConfig();
  /** The host's sealed bookmark store (its preference file and key alias). */
@@ -279,8 +288,8 @@ public abstract class BrowserTabHostPlugin extends Plugin {
 
  private record FailedPage(String session, String tab, String navigation, String url) {
   boolean matches(PluginCall call) {
-   return session.equals(call.getString("session")) && tab.equals(call.getString("id"))
-       && navigation.equals(call.getString("navigation")) && url.equals(call.getString("url"));
+   return session.equals(nullableCallString(call.getData(), "session")) && tab.equals(nullableCallString(call.getData(), "id"))
+       && navigation.equals(nullableCallString(call.getData(), "navigation")) && url.equals(nullableCallString(call.getData(), "url"));
   }
  }
 
@@ -606,9 +615,9 @@ public abstract class BrowserTabHostPlugin extends Plugin {
   * dialog would throw on the main thread and end the process); every such call is rejected.
   */
  private boolean closed(PluginCall call){if(!destroyed)return false;call.reject("Browser closed");return true;}
- private void run(PluginCall call, java.util.function.Consumer<Tab> action) { getActivity().runOnUiThread(() -> {if(closed(call))return; if (!Objects.equals(session, call.getString("session"))) { call.reject("Expired browser session"); return; } Tab t = tabs.get(call.getString("id")); if (t == null || t.dead) { call.reject("Browser tab is unavailable"); return; } try { action.accept(t); call.resolve(state(t)); } catch (Exception e) { call.reject("Browser operation failed"); } }); }
+ private void run(PluginCall call, java.util.function.Consumer<Tab> action) { getActivity().runOnUiThread(() -> {if(closed(call))return; if (!Objects.equals(session, nullableCallString(call.getData(), "session"))) { call.reject("Expired browser session"); return; } Tab t = tabs.get(nullableCallString(call.getData(), "id")); if (t == null || t.dead) { call.reject("Browser tab is unavailable"); return; } try { action.accept(t); call.resolve(state(t)); } catch (Exception e) { call.reject("Browser operation failed"); } }); }
  @PluginMethod public void create(PluginCall call) { getActivity().runOnUiThread(() -> {if(closed(call))return;
-  String requested = call.getString("session"), id = call.getString("id");
+  String requested = nullableCallString(call.getData(), "session"), id = nullableCallString(call.getData(), "id");
   if (requested == null || !BrowserTabHostConfig.validTabId(id)) { call.reject("Invalid browser identity"); return; }
   if (session != null && !session.equals(requested)) { call.reject("Expired browser session"); return; }
   session = requested;
@@ -1075,7 +1084,7 @@ public abstract class BrowserTabHostPlugin extends Plugin {
   JSObject event=new JSObject();event.put("session",session);event.put("id",t.id);event.put("cleared",true);event.put("index",0);event.put("count",0);event.put("done",true);notifyListeners("findResult",event);
  }
  @PluginMethod public void find(PluginCall call) { run(call,t->{
-  String query=call.getString("query","");
+  String query=nullableCallString(call.getData(), "query","");
   if(!BrowserTabHostConfig.validFindQuery(query))throw new IllegalArgumentException();
   if(query.isEmpty()){if(t.find!=null){retireFind(t);t.web.clearMatches();}return;}
   if(!t.committed||!t.error.isEmpty())throw new IllegalStateException();
@@ -1084,7 +1093,7 @@ public abstract class BrowserTabHostPlugin extends Plugin {
   Long ticket=null;
   if(rawTicket!=null){
    if(!(rawTicket instanceof Number number)||number.doubleValue()!=number.longValue()||
-      number.longValue()<=0||number.longValue()>9_007_199_254_740_991L||!navigation.equals(call.getString("navigation")))throw new IllegalArgumentException();
+      number.longValue()<=0||number.longValue()>9_007_199_254_740_991L||!navigation.equals(nullableCallString(call.getData(), "navigation")))throw new IllegalArgumentException();
    ticket=number.longValue();
   }
   retireFind(t);
@@ -1112,10 +1121,10 @@ public abstract class BrowserTabHostPlugin extends Plugin {
  }); }
  @PluginMethod public void stepFind(PluginCall call) { getActivity().runOnUiThread(()->{
   if(closed(call))return;
-  Tab t=session!=null&&Objects.equals(session,call.getString("session"))?tabs.get(call.getString("id")):null;
+  Tab t=session!=null&&Objects.equals(session,nullableCallString(call.getData(), "session"))?tabs.get(nullableCallString(call.getData(), "id")):null;
   ActiveFind find=t==null?null:t.find;
   Object ticket=call.getData().opt("ticket"),index=call.getData().opt("index"),count=call.getData().opt("count"),direction=call.getData().opt("forward");
-  if(find==null||find.ticket==null||!currentFind(t,find)||!find.navigation.equals(call.getString("navigation"))
+  if(find==null||find.ticket==null||!currentFind(t,find)||!find.navigation.equals(nullableCallString(call.getData(), "navigation"))
    ||!(ticket instanceof Number issued)||issued.doubleValue()!=find.ticket
    ||!(find.progress instanceof FindPosition at)||at.count()<2
    ||!(index instanceof Number shown)||shown.doubleValue()!=at.index()
@@ -1197,7 +1206,7 @@ public abstract class BrowserTabHostPlugin extends Plugin {
  private void tabClosed(String id){JSObject event=new JSObject();event.put("session",session);event.put("id",id);notifyListeners("tabClosed",event);}
  /** Close a pop-up after its callback returns; a WebView is not destroyed inside its own callback. */
  private void closePopup(Tab t){navigationHandler.post(()->{if(tabs.get(t.id)!=t)return;tabs.remove(t.id);dispose(t);tabClosed(t.id);});}
- @PluginMethod public void navigate(PluginCall call) { String url=call.getString("url"); if (url==null || !safe(url)) { call.reject("Enter an HTTP or HTTPS address without credentials"); return; } run(call,t -> { t.url=url; loading(t); emit(t); if(t.readingWorld!=null)t.readingWorld.prepare(url); t.web.loadUrl(url); }); }
+ @PluginMethod public void navigate(PluginCall call) { String url=nullableCallString(call.getData(), "url"); if (url==null || !safe(url)) { call.reject("Enter an HTTP or HTTPS address without credentials"); return; } run(call,t -> { t.url=url; loading(t); emit(t); if(t.readingWorld!=null)t.readingWorld.prepare(url); t.web.loadUrl(url); }); }
  // spec/browser/screen/address.md, "Stop ends the load under way, and its late answer is refused"
  private boolean withinLoadingNavigation(Tab tab,String expected) {
   if(!tab.loading)return false;
@@ -1216,7 +1225,7 @@ public abstract class BrowserTabHostPlugin extends Plugin {
  }
 
  @PluginMethod public void command(PluginCall call) { run(call,t -> {
-  String op=call.getString("command"),expected=call.getString("navigation");
+  String op=nullableCallString(call.getData(), "command"),expected=nullableCallString(call.getData(), "navigation");
   if(expected!=null&&(paused||!getActivity().hasWindowFocus()||siteDialog!=null||
    (!expected.equals(String.valueOf(t.navigation))&&!("stop".equals(op)&&withinLoadingNavigation(t,expected)))))
    throw new IllegalStateException("Browser foreground or document changed"); if ("back".equals(op)) moveHistory(t,true); else if ("forward".equals(op)) moveHistory(t,false); else if ("reload".equals(op)) {loading(t);if(t.readingWorld!=null)t.readingWorld.prepare(t.web.getUrl());t.web.reload();} else if ("stop".equals(op)) { clearTimeout(t); if(!t.committed)fail(t,TabStatus.LOADING_STOPPED); else {t.web.stopLoading();t.loading=false;syncAutofill(t);} } else throw new IllegalArgumentException(); emit(t); }); }
@@ -1263,8 +1272,8 @@ public abstract class BrowserTabHostPlugin extends Plugin {
   call.reject(reason);
  }
  @PluginMethod public void present(PluginCall call) { getActivity().runOnUiThread(() -> {if(closed(call))return;
-  if (!Objects.equals(session,call.getString("session"))) { call.reject("Expired browser session"); return; }
-  String nextId=call.getString("id");
+  if (!Objects.equals(session,nullableCallString(call.getData(), "session"))) { call.reject("Expired browser session"); return; }
+  String nextId=nullableCallString(call.getData(), "id");
   Object rawLayer=call.getData().opt("layer");
   if(rawLayer==org.json.JSONObject.NULL)rawLayer=null;
   SurfaceLayer layer=SurfaceLayer.Companion.parse(rawLayer);
@@ -1291,7 +1300,7 @@ public abstract class BrowserTabHostPlugin extends Plugin {
   // Revoke selected-tab authority before any synchronous framework callback.
   selectPresentation(nextId);if(reading!=null)reading.check();
   for(Tab old:tabs.values())if(!Objects.equals(old.id,presentedId)){disableAutofill(old);clearFind(old);if(siteDialogTab==old)dismissSiteDialogs();if(fullscreenTab==old)exitFullscreen(true);old.frame.setVisibility(View.GONE);}
-  Tab t=tabs.get(call.getString("id")); if(t!=null) { float d=getContext().getResources().getDisplayMetrics().density;
+  Tab t=tabs.get(nullableCallString(call.getData(), "id")); if(t!=null) { float d=getContext().getResources().getDisplayMetrics().density;
    presentLayer(t,layer,host,branch);
    FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(Math.max(0,Math.round(width*d)),Math.max(0,Math.round(height*d)));p.leftMargin=Math.round(x*d);p.topMargin=Math.round(y*d);
    t.frame.setLayoutParams(p);t.frame.setOcclusions(hostRects);t.frame.setHostRectsReceived(layer==SurfaceLayer.BELOW_HOST&&!paused);
@@ -1299,7 +1308,7 @@ public abstract class BrowserTabHostPlugin extends Plugin {
   } call.resolve();
  }); }
  private boolean bookmarkSession(PluginCall call) {
-  String requested=call.getString("session");
+  String requested=nullableCallString(call.getData(), "session");
   if(requested==null||requested.isEmpty()||requested.length()>100||(session!=null&&!session.equals(requested))){call.reject("Expired browser session");return false;}
   session=requested;return true;
  }
@@ -1318,7 +1327,7 @@ public abstract class BrowserTabHostPlugin extends Plugin {
  }); }
  @PluginMethod public void setBookmark(PluginCall call) { getActivity().runOnUiThread(()->{if(closed(call))return;
   if(!bookmarkSession(call))return;
-  String url=call.getString("url");Boolean saved=call.getBoolean("saved");
+  String url=nullableCallString(call.getData(), "url");Boolean saved=call.getBoolean("saved");
   if(!BrowserBookmarkStore.valid(url)||saved==null){call.reject("Only HTTPS addresses without embedded credentials can be bookmarked.");return;}
   Object title=call.getData().opt("title");
   if(saved&&title!=null&&title!=org.json.JSONObject.NULL&&!(title instanceof String)){call.reject("A bookmark title must be text.");return;}
@@ -1334,7 +1343,7 @@ public abstract class BrowserTabHostPlugin extends Plugin {
   if(clearing){call.reject("Browsing data is being cleared.");return;}
   try{
    org.json.JSONObject state=new org.json.JSONObject();
-   state.put("history",call.getArray("history",new JSArray()));state.put("tabs",call.getArray("tabs",new JSArray()));state.put("cur",call.getString("cur",""));
+   state.put("history",call.getArray("history",new JSArray()));state.put("tabs",call.getArray("tabs",new JSArray()));state.put("cur",nullableCallString(call.getData(), "cur",""));
    JSObject visitTimes=call.getObject("visitTimes");if(visitTimes!=null)state.put("visitTimes",visitTimes);
    if(call.getData().has("normalTabs")){
     org.json.JSONObject membership=call.getData().getJSONObject("normalTabs");
@@ -1387,11 +1396,11 @@ public abstract class BrowserTabHostPlugin extends Plugin {
  }
  /** Cookies and storage for the selected tab's site (registrable domain) only. */
  @PluginMethod public void clearSiteData(PluginCall call) { getActivity().runOnUiThread(()->{if(closed(call))return;
-  if(!Objects.equals(session,call.getString("session"))){call.reject("Expired browser session");return;}
-  Tab t=tabs.get(call.getString("id"));
+  if(!Objects.equals(session,nullableCallString(call.getData(), "session"))){call.reject("Expired browser session");return;}
+  Tab t=tabs.get(nullableCallString(call.getData(), "id"));
   if(paused||t==null||t.dead||!t.committed||t.loading||!t.error.isEmpty()||!safe(t.url)
-   ||!Objects.equals(call.getString("navigation"),String.valueOf(t.navigation))
-   ||!Objects.equals(call.getString("url"),t.url)||!Objects.equals(t.web.getUrl(),t.url)){call.reject("The page changed. Review the site again before clearing its data.");return;}
+   ||!Objects.equals(nullableCallString(call.getData(), "navigation"),String.valueOf(t.navigation))
+   ||!Objects.equals(nullableCallString(call.getData(), "url"),t.url)||!Objects.equals(t.web.getUrl(),t.url)){call.reject("The page changed. Review the site again before clearing its data.");return;}
   if(!WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)){call.reject("This Android WebView cannot clear site data.");return;}
   try{
    String[] site=new String[1];
@@ -1407,19 +1416,19 @@ public abstract class BrowserTabHostPlugin extends Plugin {
  @PluginMethod public void reviewQuestion(PluginCall call) { reviewPage(call,true); }
  @PluginMethod public void reviewReading(PluginCall call) { reviewPage(call,false); }
  private void reviewPage(PluginCall call,boolean question) { getActivity().runOnUiThread(()->{if(closed(call))return;
-  Tab tab=tabs.get(call.getString("id"));String owner=session,url=call.getString("url"),navigation=call.getString("navigation");
-  java.util.function.BooleanSupplier current=()->!destroyed&&!paused&&Objects.equals(owner,session)&&Objects.equals(session,call.getString("session"))&&tab!=null&&tabs.get(tab.id)==tab&&!tab.dead&&Objects.equals(presentedId,tab.id)&&tab.web.isShown()&&tab.committed&&!tab.loading&&tab.error.isEmpty()&&Objects.equals(url,tab.url)&&Objects.equals(url,tab.web.getUrl())&&Objects.equals(navigation,String.valueOf(tab.navigation))&&url!=null&&url.startsWith("https://");
+  Tab tab=tabs.get(nullableCallString(call.getData(), "id"));String owner=session,url=nullableCallString(call.getData(), "url"),navigation=nullableCallString(call.getData(), "navigation");
+  java.util.function.BooleanSupplier current=()->!destroyed&&!paused&&Objects.equals(owner,session)&&Objects.equals(session,nullableCallString(call.getData(), "session"))&&tab!=null&&tabs.get(tab.id)==tab&&!tab.dead&&Objects.equals(presentedId,tab.id)&&tab.web.isShown()&&tab.committed&&!tab.loading&&tab.error.isEmpty()&&Objects.equals(url,tab.url)&&Objects.equals(url,tab.web.getUrl())&&Objects.equals(navigation,String.valueOf(tab.navigation))&&url!=null&&url.startsWith("https://");
   if(!current.getAsBoolean()){call.reject("Load a visible HTTPS page before reading");return;}
   if(question)reading.reviewQuestion(call,tab.id,tab.web,tab.readingWorld,current);else reading.review(call,tab.id,tab.web,tab.readingWorld,current);
  }); }
- @PluginMethod public void cancelReading(PluginCall call) { getActivity().runOnUiThread(()->{if(closed(call))return;if(Objects.equals(session,call.getString("session")))reading.cancel();call.resolve();}); }
+ @PluginMethod public void cancelReading(PluginCall call) { getActivity().runOnUiThread(()->{if(closed(call))return;if(Objects.equals(session,nullableCallString(call.getData(), "session")))reading.cancel();call.resolve();}); }
  /** Releases the approved excerpt once to the host's bound speech request. */
  public String consumeReading(PluginCall call)throws Exception{return reading.consume(call);}
  @PluginMethod public void share(PluginCall call) { run(call,t->{
   // The renderer supplies only identity/revision guards. Page data comes from
   // the committed native document, never caller-provided share text or title.
   if(paused||destroyed||shareOutstanding||pickerOutstanding||!Objects.equals(presentedId,t.id)||!t.web.isShown()||!t.committed||t.loading||!t.error.isEmpty()
-    ||!Objects.equals(call.getString("navigation"),String.valueOf(t.navigation))||!Objects.equals(call.getString("url"),t.url)||!Objects.equals(t.web.getUrl(),t.url)||!safe(t.url)||t.url.length()>4096||t.url.chars().anyMatch(c->c<32||c==127))throw new IllegalStateException("Current page changed");
+    ||!Objects.equals(nullableCallString(call.getData(), "navigation"),String.valueOf(t.navigation))||!Objects.equals(nullableCallString(call.getData(), "url"),t.url)||!Objects.equals(t.web.getUrl(),t.url)||!safe(t.url)||t.url.length()>4096||t.url.chars().anyMatch(c->c<32||c==127))throw new IllegalStateException("Current page changed");
   String title=t.web.getTitle();if(title==null||title.length()>512||title.chars().anyMatch(c->c<32||c==127))title=Uri.parse(t.url).getHost();
   Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,t.url).putExtra(Intent.EXTRA_SUBJECT,title).putExtra(Intent.EXTRA_TITLE,title);
   for(Tab tab:tabs.values())disableAutofill(tab);
@@ -1427,10 +1436,10 @@ public abstract class BrowserTabHostPlugin extends Plugin {
  }); }
  /** Explicit user handoff of the unchanged visible HTTPS page to an installed browser. */
  @PluginMethod public void openExternalBrowser(PluginCall call) { getActivity().runOnUiThread(()->{if(closed(call))return;
-  Tab t=tabs.get(call.getString("id"));
-  if(!Objects.equals(session,call.getString("session"))||t==null||t.dead||paused||destroyed||shareOutstanding||pickerOutstanding
+  Tab t=tabs.get(nullableCallString(call.getData(), "id"));
+  if(!Objects.equals(session,nullableCallString(call.getData(), "session"))||t==null||t.dead||paused||destroyed||shareOutstanding||pickerOutstanding
    ||!Objects.equals(presentedId,t.id)||!t.web.isShown()||!t.committed||t.loading||!t.error.isEmpty()
-   ||!Objects.equals(call.getString("navigation"),String.valueOf(t.navigation))||!Objects.equals(call.getString("url"),t.url)||!Objects.equals(t.web.getUrl(),t.url)
+   ||!Objects.equals(nullableCallString(call.getData(), "navigation"),String.valueOf(t.navigation))||!Objects.equals(nullableCallString(call.getData(), "url"),t.url)||!Objects.equals(t.web.getUrl(),t.url)
    ||!BrowserExternalPage.allowed(t.url,getBridge().getWebView().getUrl())||(t.priv&&!Boolean.TRUE.equals(call.getBoolean("privateConfirmed")))){call.reject("The visible HTTPS page changed. Review it again before leaving "+config().hostName+".");return;}
   launchExternalBrowser(call,t.url,"No other installed browser can open this page. Use a password or another sign-in method.");
  }); }
@@ -1472,10 +1481,10 @@ public abstract class BrowserTabHostPlugin extends Plugin {
   for(Tab tab:tabs.values())disableAutofill(tab);
   try{getActivity().startActivity(chooser);call.resolve();}catch(RuntimeException unavailable){call.reject("The other browser could not be opened. Your page remains in "+config().hostName+".");}
  }
- @PluginMethod public void downloads(PluginCall call) { getActivity().runOnUiThread(()->{if(closed(call))return;String requested=call.getString("session");if(requested==null||(session!=null&&!Objects.equals(session,requested))){call.reject("Expired browser session");return;}session=requested;for(Tab tab:tabs.values())disableAutofill(tab);downloads.show();call.resolve();}); }
+ @PluginMethod public void downloads(PluginCall call) { getActivity().runOnUiThread(()->{if(closed(call))return;String requested=nullableCallString(call.getData(), "session");if(requested==null||(session!=null&&!Objects.equals(session,requested))){call.reject("Expired browser session");return;}session=requested;for(Tab tab:tabs.values())disableAutofill(tab);downloads.show();call.resolve();}); }
  /** Whether website password fill can work in this browser (no secrets, no tab state). */
  @PluginMethod public void loginFillStatus(PluginCall call) { JSObject result=new JSObject(); boolean available=BrowserLoginFields.supported(); result.put("available",available); if(!available)result.put("reason",BrowserFieldOrigin.UNSUPPORTED); call.resolve(result); }
- @PluginMethod public void close(PluginCall call) { getActivity().runOnUiThread(() -> {if(closed(call))return; if (!Objects.equals(session,call.getString("session"))) { call.reject("Expired browser session"); return; } Tab t=tabs.remove(call.getString("id")); if(t!=null) dispose(t); call.resolve(); }); }
+ @PluginMethod public void close(PluginCall call) { getActivity().runOnUiThread(() -> {if(closed(call))return; if (!Objects.equals(session,nullableCallString(call.getData(), "session"))) { call.reject("Expired browser session"); return; } Tab t=tabs.remove(nullableCallString(call.getData(), "id")); if(t!=null) dispose(t); call.resolve(); }); }
  @Override protected void handleOnPause() { paused=true;if(reading!=null)reading.cancel();flushCookies();exitFullscreen(true); for(Tab t:tabs.values()) { cancelFindMovement(t); syncAutofill(t); t.frame.setHostRectsReceived(false);t.frame.setVisibility(View.GONE); if(!t.dead)t.web.onPause(); } }
  /** Persist normal-tab sign-in cookies promptly; the process may be killed in background. */
  private void flushCookies() {
