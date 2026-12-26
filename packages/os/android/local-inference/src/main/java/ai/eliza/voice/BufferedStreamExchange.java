@@ -23,6 +23,12 @@ public final class BufferedStreamExchange {
  public interface Guard {void check()throws Exception;}
  private static final ScheduledThreadPoolExecutor DEADLINES=new ScheduledThreadPoolExecutor(1,r->{Thread t=new Thread(r,"eliza-voice-stream-deadline");t.setDaemon(true);return t;});
  static {DEADLINES.setRemoveOnCancelPolicy(true);}
+ /** A chunk event's base64 body; an explicit JSON null is missing data, not the word "null" decoded as bytes. */
+ static String chunkData(JSONObject event) throws JSONException {
+  Object value = event.opt("dataBase64");
+  if (!(value instanceof String text)) throw new JSONException("chunk dataBase64 is missing");
+  return text;
+ }
  public static JSONObject exchange(Port port,JSONObject input,AtomicReference<Handle> active,Guard guard,long timeoutMs)throws Exception{
   guard.check();Handle handle=port.open();if(!active.compareAndSet(null,handle)){handle.cancel();throw new IllegalStateException("Concurrent voice IPC");}
   ByteArrayOutputStream body=new ByteArrayOutputStream();int[] status={0};boolean[] complete={false};AtomicReference<Exception> failed=new AtomicReference<>();
@@ -34,7 +40,7 @@ public final class BufferedStreamExchange {
     guard.check();if(raw.length()>256*1024)throw new IllegalStateException("Voice response too large");JSONObject event=new JSONObject(raw);
     switch(event.optString("type")){
      case "response":status[0]=event.getInt("status");break;
-     case "chunk":byte[] bytes=Base64.getDecoder().decode(event.getString("dataBase64"));if(body.size()+bytes.length>128*1024)throw new IllegalStateException("Voice response too large");body.write(bytes,0,bytes.length);break;
+     case "chunk":byte[] bytes=Base64.getDecoder().decode(chunkData(event));if(body.size()+bytes.length>128*1024)throw new IllegalStateException("Voice response too large");body.write(bytes,0,bytes.length);break;
      case "complete":if(event.has("error"))throw new IllegalStateException("Voice transport interrupted");complete[0]=true;break;
      default:throw new IllegalStateException("Unexpected voice response");
     }
