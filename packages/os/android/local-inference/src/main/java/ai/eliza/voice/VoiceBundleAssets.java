@@ -151,6 +151,12 @@ public final class VoiceBundleAssets {
         return voices;
     }
 
+    /** The optional eSpeak directory; an explicit JSON null is absent, not a directory named "null". */
+    static String espeakDir(JSONObject manifest) {
+        Object value = manifest.opt("espeakDir");
+        return value instanceof String text ? text : "";
+    }
+
     private static synchronized Installation install(Context context, File root, boolean inPlace) throws IOException {
         byte[] manifestBytes = read(context.getAssets().open(ASSET_ROOT + "/manifest.json"), 1 << 20);
         JSONObject manifest = parse(manifestBytes);
@@ -181,7 +187,7 @@ public final class VoiceBundleAssets {
             try (OutputStream out = new FileOutputStream(stamp)) {
                 out.write(manifestBytes);
             }
-            String espeak = manifest.optString("espeakDir", "");
+            String espeak = espeakDir(manifest);
             java.util.Map<String, File> voices = new java.util.TreeMap<>();
             for (java.util.Map.Entry<String, String> voice : voices(manifest).entrySet()) {
                 voices.put(voice.getKey(), resolve(root, voice.getValue()));
