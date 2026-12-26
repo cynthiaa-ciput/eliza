@@ -32,6 +32,13 @@ import kotlin.coroutines.suspendCoroutine
 class GatewayPlugin : Plugin() {
     private val TAG = "GatewayPlugin"
 
+    internal companion object {
+        /** An explicit null error message is no message, never the word "null". */
+        fun handshakeErrorMessage(error: JSONObject?): String =
+            if (error == null || error.isNull("message")) "Connection failed"
+            else error.optString("message").ifEmpty { "Connection failed" }
+    }
+
     private var webSocket: WebSocket? = null
     private var okHttpClient: OkHttpClient? = null
     private val pendingRequests = ConcurrentHashMap<String, Continuation<JSObject>>()
@@ -429,7 +436,7 @@ class GatewayPlugin : Plugin() {
                 // Only the matching handshake response may authenticate this socket.
                 if (connectContinuation != null && id == connectRequestId) {
                     if (!json.optBoolean("ok", false)) {
-                        val message = json.optJSONObject("error")?.optString("message") ?: "Connection failed"
+                        val message = handshakeErrorMessage(json.optJSONObject("error"))
                         isClosed = true
                         closeConnection(Exception(message))
                         notifyStateChange("disconnected", message)
