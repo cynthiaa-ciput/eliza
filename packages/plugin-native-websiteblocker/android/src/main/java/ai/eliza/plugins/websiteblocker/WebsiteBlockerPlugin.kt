@@ -17,6 +17,12 @@ import java.time.Instant
 
 @CapacitorPlugin(name = "ElizaWebsiteBlocker")
 class WebsiteBlockerPlugin : Plugin() {
+    internal companion object {
+        /** An explicit null website entry is no website, never a host named "null". */
+        fun explicitWebsiteValue(websites: org.json.JSONArray, index: Int): String? =
+            if (websites.isNull(index)) null else websites.optString(index)
+    }
+
     private data class PendingStartRequest(
         val websites: List<String>,
         val endsAtEpochMs: Long?,
@@ -265,8 +271,8 @@ class WebsiteBlockerPlugin : Plugin() {
         val explicitWebsites = call.data.optJSONArray("websites")
         if (explicitWebsites != null) {
             for (index in 0 until explicitWebsites.length()) {
-                val value = explicitWebsites.optString(index)
-                WebsiteBlockerStateStore.normalizeHostname(value)?.let(websites::add)
+                val value = explicitWebsiteValue(explicitWebsites, index)
+                value?.let { WebsiteBlockerStateStore.normalizeHostname(it)?.let(websites::add) }
             }
         }
 
