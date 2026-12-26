@@ -26,6 +26,11 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "ElizaCloud")
 public class ElizaCloudPlugin extends Plugin {
+  /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+  static String nullableCallString(org.json.JSONObject data, String key) {
+    Object value = data.opt(key);
+    return value instanceof String ? (String) value : null;
+  }
   public static final String NOT_CONFIGURED = "not-configured", UNKNOWN_ENVIRONMENT = "unknown-environment", INVALID_REQUEST = "invalid-request",
     GRANT_UNKNOWN = "grant-unknown", GRANT_UNREADABLE = "grant-unreadable", LINK_REFUSED = "link-refused", NO_BROWSER = "no-browser";
 
@@ -76,11 +81,11 @@ public class ElizaCloudPlugin extends Plugin {
 
   @PluginMethod public void request(PluginCall call) {
     if (requests == null) { call.reject(NOT_CONFIGURED, NOT_CONFIGURED); return; }
-    SignInRegistration.Environment environment = registration.environment(call.getString("environment"));
-    String method = call.getString("method"), target = call.getString("target");
+    SignInRegistration.Environment environment = registration.environment(nullableCallString(call.getData(), "environment"));
+    String method = nullableCallString(call.getData(), "method"), target = nullableCallString(call.getData(), "target");
     Map<String, String> headers = headers(call.getObject("headers", new JSObject()));
     Object body = call.getData().opt("body");
-    String name = call.getString("id");
+    String name = nullableCallString(call.getData(), "id");
     Object credential = call.getData().opt("expectedCredentialId");
     Object billingCredential = call.getData().opt("expectedSessionCredentialId");
     boolean billingSession = billingCredential != null;
@@ -108,12 +113,12 @@ public class ElizaCloudPlugin extends Plugin {
   }
 
   @PluginMethod public void cancel(PluginCall call) {
-    String name = call.getString("id");
+    String name = nullableCallString(call.getData(), "id");
     call.resolve(new JSObject().put("cancelled", requests != null && name != null && requests.cancel(name)));
   }
 
   @PluginMethod public void readGrant(PluginCall call) {
-    String id = call.getString("grant");
+    String id = nullableCallString(call.getData(), "grant");
     run(workers, call, () -> {
       LargeBodyGrant.Chunk chunk;
       try {
@@ -130,9 +135,9 @@ public class ElizaCloudPlugin extends Plugin {
 
   @PluginMethod public void openExternal(PluginCall call) {
     if (registration == null) { call.reject(NOT_CONFIGURED, NOT_CONFIGURED); return; }
-    SignInRegistration.Environment environment = registration.environment(call.getString("environment"));
+    SignInRegistration.Environment environment = registration.environment(nullableCallString(call.getData(), "environment"));
     if (environment == null) { call.reject(UNKNOWN_ENVIRONMENT, UNKNOWN_ENVIRONMENT); return; }
-    String url = call.getString("url");
+    String url = nullableCallString(call.getData(), "url");
     CloudRequestPolicy.ExternalLink link = url == null ? null : CloudRequestPolicy.linkOf(url);
     if (link == null || !CloudRequestPolicy.opensExternally(environment.appLinkHost, link)) { call.reject(LINK_REFUSED, LINK_REFUSED); return; }
     Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
