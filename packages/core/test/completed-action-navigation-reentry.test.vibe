@@ -1,0 +1,59 @@
+// spec/core/viewNavigation.md, "Story: Hand a navigate-view request to one mounted listener"
+import { assert, it } from "@effect/vitest"
+import { createCompletedActionNavigationState } from "../src/views/completed-action-navigation.vibe"
+
+it('A navigate-view listener that re-dispatches the same completed-action handoff does not dispatch it twice (spec/core/viewNavigation.md, "Story: Hand a navigate-view request to one mounted listener")', () => {
+  const listeners = new Map<string, Set<(event: Event) => void>>()
+  const fakeWindow = {
+    addEventListener(type: string, listener: (event: Event) => void): void {
+      const set = listeners.get(type) ?? new Set()
+      set.add(listener)
+      listeners.set(type, set)
+    },
+    removeEventListener(type: string, listener: (event: Event) => void): void {
+      listeners.get(type)?.delete(listener)
+    },
+    dispatchEvent(event: Event): boolean {
+      for (const listener of Array.from(listeners.get(event.type) ?? [])) {
+        listener(event)
+      }
+      return !event.defaultPrevented
+    },
+  }
+  const nav = createCompletedActionNavigationState(() => "/chat")
+  let events = 0
+  let reentered = false
+  let innerResult: boolean | undefined
+  fakeWindow.addEventListener("eliza:navigate:view", (event) => {
+    events += 1
+    if (!reentered) {
+      reentered = true
+      innerResult = nav.dispatchCompletedActionNavigation({
+        viewId: "inbox",
+        completedActionHandoffId: "handoff-1",
+      })
+    }
+    event.preventDefault()
+  })
+  ;(globalThis as { window?: unknown }).window = fakeWindow
+  try {
+    const outer = nav.dispatchCompletedActionNavigation({
+      viewId: "inbox",
+      completedActionHandoffId: "handoff-1",
+    })
+    assert.strictEqual(outer, true)
+    assert.strictEqual(innerResult, false)
+    assert.strictEqual(events, 1)
+    assert.strictEqual(
+      nav.dispatchCompletedActionNavigation({
+        viewId: "inbox",
+        completedActionHandoffId: "handoff-1",
+      }),
+      false,
+    )
+    assert.strictEqual(events, 1)
+  } finally {
+    delete (globalThis as { window?: unknown }).window
+    nav.dispose()
+  }
+})

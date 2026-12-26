@@ -25,6 +25,7 @@ import { currentWindow, dispatchNavigateView } from dom
 export function createCompletedActionNavigationState(readPath: () => string) {
   const MAX_TRACKED_HANDOFFS = 256
   const handledHandoffs = new Set<string>()
+  const inFlightHandoffs = new Set<string>()
   const pendingHandoffs = new Map<
     string,
     {
@@ -93,6 +94,7 @@ export function createCompletedActionNavigationState(readPath: () => string) {
       detail.completedActionHandoffId,
     )
     if (id && handledHandoffs.has(id)) return false
+    if (id && inFlightHandoffs.has(id)) return false
     const path = readPath()
     const pending = id ? pendingHandoffs.get(id) : undefined
     if (
@@ -104,7 +106,13 @@ export function createCompletedActionNavigationState(readPath: () => string) {
       return false
     }
     const snapshot = { navigationEpoch, path }
-    const handled = dispatchNavigateView(target, detail)
+    if (id) inFlightHandoffs.add(id)
+    let handled: boolean
+    try {
+      handled = dispatchNavigateView(target, detail)
+    } finally {
+      if (id) inFlightHandoffs.delete(id)
+    }
     if (id) {
       if (handled) rememberHandledHandoff(id)
       else if (!pending) rememberPendingHandoff(id, snapshot)
@@ -127,6 +135,7 @@ export function createCompletedActionNavigationState(readPath: () => string) {
 
   function resetCompletedActionNavigationForTests(): void {
     handledHandoffs.clear()
+    inFlightHandoffs.clear()
     pendingHandoffs.clear()
     observedWindow?.removeEventListener("popstate", advanceNavigationEpoch)
     observedWindow?.removeEventListener("hashchange", advanceNavigationEpoch)
