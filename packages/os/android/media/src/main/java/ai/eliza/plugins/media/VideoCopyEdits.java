@@ -529,6 +529,11 @@ public final class VideoCopyEdits {
       }
     });
   }
+  /** The save binding; an explicit JSON null is no binding, not a binding named "null". */
+  static String binding(JSONObject record) {
+    Object value = record.opt("binding");
+    return value instanceof String text ? text : "";
+  }
   private boolean terminal(String status) {
     return status.equals("saved") || status.equals("failed") || status.equals("not-started");
   }
@@ -776,7 +781,7 @@ public final class VideoCopyEdits {
             != 1)
       throw new IOException("Pending video cleanup could not be confirmed");
     files(token);
-    String status = record.optString("binding").isEmpty() ? "not-started" : "failed";
+    String status = binding(record).isEmpty() ? "not-started" : "failed";
     record.remove("pendingId")
     ;
     record.put("status", status)
