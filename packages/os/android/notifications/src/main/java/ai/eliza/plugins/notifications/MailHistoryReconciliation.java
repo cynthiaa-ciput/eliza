@@ -17,6 +17,10 @@ import org.json.*;
  * The state format (version 1) is stable across hosts: installed state keeps its meaning.
  */
 public final class MailHistoryReconciliation {
+ /** An explicit null historyId orders as the absent "0", never the word "null". */
+ static String historyId(JSONObject notice) {
+  return notice.isNull("historyId") ? "0" : notice.optString("historyId", "0");
+ }
  /** Encrypted durable storage for the host's state slot. {@link #write} commits before returning. */
  public interface Store {String read()throws Exception;void write(String value)throws Exception;}
  /** Throws when the selection, credential or owner this work was admitted for changed. */
@@ -124,7 +128,7 @@ public final class MailHistoryReconciliation {
    guard.check();try{poster.post(key,count);n.put("phase",poster.active(key)?"posted":"uncertain");}catch(SecurityException denied){n.put("phase","denied");}save(s);return;
   }
  }
- private static boolean older(JSONObject a,JSONObject b){int c=Long.compare(a.optLong("createdAt"),b.optLong("createdAt"));return c!=0?c<0:new BigInteger(a.optString("historyId","0")).compareTo(new BigInteger(b.optString("historyId","0")))<0;}
+ private static boolean older(JSONObject a,JSONObject b){int c=Long.compare(a.optLong("createdAt"),b.optLong("createdAt"));return c!=0?c<0:new BigInteger(historyId(a)).compareTo(new BigInteger(historyId(b)))<0;}
  public boolean hasPending()throws Exception{JSONObject notices=state().getJSONObject("notices");for(String key:keys(notices))if("pending".equals(notices.getJSONObject(key).getString("phase")))return true;return false;}
  public void failure(String status)throws Exception{if(!Set.of("unsupported","retrying","grant-unavailable","capacity-reached").contains(status))throw new IllegalArgumentException();JSONObject s=state();s.put("status",status).put("lastAttemptAt",System.currentTimeMillis());save(s);}
  /**
