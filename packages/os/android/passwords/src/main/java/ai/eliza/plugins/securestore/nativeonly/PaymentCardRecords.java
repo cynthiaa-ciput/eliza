@@ -203,13 +203,13 @@ public final class PaymentCardRecords {
 
     String brand = detectBrand(pan);
     String last4 = pan.substring(pan.length() - 4);
-    String finalCvv = cvv != null ? cvv : (previous != null ? previous.optString("cvv", "") : "");
-    String finalPin = pin != null ? pin : (previous != null ? previous.optString("pin", "") : "");
-    String finalAddress = input.billingAddress != null ? address : (previous != null ? previous.optString("billingAddress", "") : "");
-    String finalCity = input.billingCity != null ? city : (previous != null ? previous.optString("billingCity", "") : "");
-    String finalRegion = input.billingRegion != null ? region : (previous != null ? previous.optString("billingRegion", "") : "");
-    String finalCountry = input.billingCountry != null ? country : (previous != null ? previous.optString("billingCountry", "") : "");
-    String finalNotes = input.notes != null ? notes : (previous != null ? previous.optString("notes", "") : "");
+    String finalCvv = cvv != null ? cvv : previousText(previous, "cvv");
+    String finalPin = pin != null ? pin : previousText(previous, "pin");
+    String finalAddress = input.billingAddress != null ? address : previousText(previous, "billingAddress");
+    String finalCity = input.billingCity != null ? city : previousText(previous, "billingCity");
+    String finalRegion = input.billingRegion != null ? region : previousText(previous, "billingRegion");
+    String finalCountry = input.billingCountry != null ? country : previousText(previous, "billingCountry");
+    String finalNotes = input.notes != null ? notes : previousText(previous, "notes");
 
     JSONArray recovery = input.recoveryCodes != null
       ? boundedList(input.recoveryCodes) : (previous != null && previous.has("recoveryCodes") ? previous.getJSONArray("recoveryCodes") : new JSONArray());
@@ -250,6 +250,11 @@ public final class PaymentCardRecords {
       .put("revision", previous == null ? 1 : previous.optLong("revision", 0) + 1);
     if (found >= 0) records.put(found, value); else records.put(value);
     return id;
+  }
+
+  /** A kept previous-card field; an explicit JSON null is empty like an absent field, not the word "null" stored again. */
+  static String previousText(JSONObject previous, String field) {
+    return previous == null || previous.isNull(field) ? "" : previous.optString(field, "");
   }
 
   private static String optionalTrimmed(String value, int max, String message) throws IOException {
