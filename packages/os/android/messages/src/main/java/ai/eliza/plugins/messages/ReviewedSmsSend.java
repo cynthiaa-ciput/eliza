@@ -71,6 +71,13 @@ public final class ReviewedSmsSend {
   * The process's journal for this host. On first load in a process, an interrupted dispatch and every
   * send still waiting for receipts become "unknown": their in-process receivers are gone.
   */
+ /** The saved journal text; an explicit JSON null is unavailable like an absent journal, not contents named "null". */
+ static String journalText(String saved) throws Exception {
+  Object raw = new JSONObject(saved).opt("journal");
+  if (!(raw instanceof String text)) throw new org.json.JSONException("journal is missing");
+  return text;
+ }
+
  static synchronized SmsSendJournal journal(Context context, Host host) throws IOException {
   SmsSendJournal journal = JOURNALS.get(host.key());
   if (journal != null) return journal;
@@ -79,7 +86,7 @@ public final class ReviewedSmsSend {
   final String slot = host.journalSlot;
   SmsSendJournal loaded = new SmsSendJournal(new SmsSendJournal.Storage() {
    public String read() throws IOException {
-    try { String saved = store.read(slot); return saved == null ? null : new JSONObject(saved).getString("journal"); }
+    try { String saved = store.read(slot); return saved == null ? null : journalText(saved); }
     catch (Exception failure) { throw new IOException("SMS journal unavailable", failure); }
    }
    public void write(String value) throws IOException {
