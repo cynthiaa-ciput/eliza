@@ -20,6 +20,15 @@ import org.json.JSONObject;
  * {@link #work}. This bridge performs no device action and grants no approval.
  */
 public abstract class ActionJournalPlugin extends Plugin {
+ /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+ static String nullableCallString(org.json.JSONObject data, String key) {
+   Object value = data.opt(key);
+   return value instanceof String ? (String) value : null;
+ }
+ static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+   String value = nullableCallString(data, key);
+   return value == null ? fallback : value;
+ }
  /** Host work on the journal. Runs on the serial worker; the result resolves the call. */
  protected interface Task { JSObject run(ActionJournal journal, String scope, String proposalId) throws Exception; }
 
@@ -49,8 +58,8 @@ public abstract class ActionJournalPlugin extends Plugin {
    worker.execute(() -> {
     try {
      if (destroyed) throw new IllegalStateException("Destroyed");
-     String scope = ActionJournal.scope(call.getString("scope"));
-     String id = needsId ? ActionJournal.id(call.getString("proposalId")) : null;
+     String scope = ActionJournal.scope(nullableCallString(call.getData(), "scope"));
+     String id = needsId ? ActionJournal.id(nullableCallString(call.getData(), "proposalId")) : null;
      call.resolve(task.run(journal(), scope, id));
     } catch (Exception error) { call.reject(refusal()); }
    });
@@ -65,17 +74,17 @@ public abstract class ActionJournalPlugin extends Plugin {
 
  @PluginMethod public void reserve(PluginCall call) {
   work(call, true, (journal, scope, id) -> {
-   ActionJournal.Reservation reservation = journal.reserve(scope, id, call.getString("operationId"), call.getString("operationHash"), call.getObject("record"));
+   ActionJournal.Reservation reservation = journal.reserve(scope, id, nullableCallString(call.getData(), "operationId"), nullableCallString(call.getData(), "operationHash"), call.getObject("record"));
    JSObject value = entryResponse(reservation.entry);
    value.put("created", reservation.created);
    return value;
   });
  }
  @PluginMethod public void markApplying(PluginCall call) {
-  work(call, true, (journal, scope, id) -> entryResponse(journal.markApplying(scope, id, call.getString("attemptId"))));
+  work(call, true, (journal, scope, id) -> entryResponse(journal.markApplying(scope, id, nullableCallString(call.getData(), "attemptId"))));
  }
  @PluginMethod public void finish(PluginCall call) {
-  work(call, true, (journal, scope, id) -> entryResponse(journal.finish(scope, id, call.getString("status"), call.getString("summary"), call.getObject("result"))));
+  work(call, true, (journal, scope, id) -> entryResponse(journal.finish(scope, id, nullableCallString(call.getData(), "status"), nullableCallString(call.getData(), "summary"), call.getObject("result"))));
  }
  @PluginMethod public void get(PluginCall call) {
   work(call, true, (journal, scope, id) -> entryResponse(journal.get(scope, id)));
@@ -107,8 +116,8 @@ public abstract class ActionJournalPlugin extends Plugin {
  }
 
  @PluginMethod public void pending(PluginCall call) { deletionWork(call, DeferredDeletionCoordinator::pendingWithOrigins); }
- @PluginMethod public void undo(PluginCall call) { deletionWork(call, deletions -> deletions.undo(call.getString("kind"), call.getString("id"))); }
- @PluginMethod public void dismiss(PluginCall call) { deletionWork(call, deletions -> deletions.dismiss(call.getString("kind"), call.getString("id"))); }
+ @PluginMethod public void undo(PluginCall call) { deletionWork(call, deletions -> deletions.undo(nullableCallString(call.getData(), "kind"), nullableCallString(call.getData(), "id"))); }
+ @PluginMethod public void dismiss(PluginCall call) { deletionWork(call, deletions -> deletions.dismiss(nullableCallString(call.getData(), "kind"), nullableCallString(call.getData(), "id"))); }
 
  /** Subclasses overriding this must call super. Queued calls reject after destruction. */
  @Override protected void handleOnDestroy() {
