@@ -100,7 +100,7 @@ internal class SurfaceControlChannel(
                 } else {
                     // A task effect's handoff was reported above; a snapshot's is judged here.
                     if (request.observation) request.watchScope?.let { scope -> reportWatch(result, scope, handoff) }
-                    if (request.observation) snapshotId = result.optString("snapshotId").takeIf { it.isNotBlank() }
+                    if (request.observation) snapshotId = snapshotIdOf(result)
                     request.call.resolve(JSObject().apply {
                         put("documentId", incomingDocument)
                         put("frameScope", "main")
@@ -215,6 +215,10 @@ internal class SurfaceControlChannel(
 
     companion object {
         fun supported(): Boolean = WebViewFeature.isFeatureSupported(WebViewFeature.JS_INJECTION_IN_FRAME_AND_WORLD)
+
+        /** An observation snapshot id; an explicit JSON null is no snapshot, not a snapshot named "null". */
+        fun snapshotIdOf(result: JSONObject): String? =
+            (result.opt("snapshotId") as? String)?.takeIf { it.isNotBlank() }
         private fun outcomeCode(effect: Boolean) = if (effect) "UNCERTAIN_OUTCOME" else "STALE_REF"
         private fun sameOrigin(origin: Uri, address: String?): Boolean {
             val current = address?.let(Uri::parse) ?: return false
