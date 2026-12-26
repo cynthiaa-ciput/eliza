@@ -105,9 +105,13 @@ public final class PhotoLibraryAccess {
     };
   }
 
+  private static String access(JSONObject access, String key) {
+    return access.isNull(key) ? "denied" : access.optString(key, "denied");
+  }
+
   /** Whether the catalog's {@code access()} answer grants any read at all. */
   public static boolean readable(JSONObject access) {
-    return access != null && !"denied".equals(access.optString("scope", "denied"));
+    return access != null && !"denied".equals(access(access, "scope"));
   }
 
   /**
@@ -118,8 +122,8 @@ public final class PhotoLibraryAccess {
    */
   public static JSONObject scope(JSONObject access, int sdk, boolean locked, String version,
       JSONObject out) throws JSONException {
-    String images = access.optString("images", "denied"), videos = access.optString("videos", "denied");
-    out.put("scope", access.optString("scope", "denied"));
+    String images = access(access, "images"), videos = access(access, "videos");
+    out.put("scope", access(access, "scope"));
     out.put("imageAccess", images);
     out.put("videoAccess", videos);
     out.put("images", "full".equals(images));
