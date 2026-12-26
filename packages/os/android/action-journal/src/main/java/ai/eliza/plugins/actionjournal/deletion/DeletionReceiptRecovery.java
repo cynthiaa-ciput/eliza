@@ -11,10 +11,12 @@ import org.json.JSONObject;
  * {@code reminder_cancel} operations.
  */
 public final class DeletionReceiptRecovery {
+ /** An explicit null status is no status: recovery treats it as unknown, never the word null. */
+ private static String status(JSONObject entry) { return entry.isNull("status") ? "unknown" : entry.optString("status"); }
  public static JSONObject recover(JSONObject entry, JSONObject receipt, JSONObject reminderResult) throws Exception {
   if (entry == null || receipt == null || !entry.has("nativeDispatchClaim")) return entry;
-  if ("terminal".equals(entry.optString("phase")) && !"unknown".equals(entry.optString("status"))) return entry;
-  if (!"applying".equals(entry.optString("phase")) && !"unknown".equals(entry.optString("status"))) return entry;
+  if ("terminal".equals(entry.optString("phase")) && !"unknown".equals(status(entry))) return entry;
+  if (!"applying".equals(entry.optString("phase")) && !"unknown".equals(status(entry))) return entry;
   JSONObject claim = entry.getJSONObject("nativeDispatchClaim"), operation = entry.getJSONObject("record").getJSONObject("operation");
   String type = operation.getString("type"), id = entry.getString("operationId");
   if (!"deletion".equals(claim.optString("kind")) || !id.equals(claim.optString("operationId")) || !id.equals(receipt.optString("id"))) return entry;
