@@ -659,6 +659,12 @@ public final class NotificationMirror {
       next.put(old.getJSONObject(i));
     writeHistory(c, next);
   }
+  /** A history text field; an explicit JSON null is empty, not the word "null". */
+  static String historyText(JSONObject value, String key) {
+    Object field = value.opt(key);
+    return field instanceof String text ? text : "";
+  }
+
   private void pruneHistory(Context c, JSONObject p) throws Exception {
     if (historyCleanupPending(c))
       return;
@@ -676,8 +682,8 @@ public final class NotificationMirror {
         JSONObject row = old.getJSONObject(i);
         for (int j = 0; j < selected.length(); j++) {
           JSONObject app = selected.getJSONObject(j);
-          if (row.optString("packageName").equals(app.optString("packageName"))
-              && row.optString("signature").equals(app.optString("signature"))
+          if (historyText(row, "packageName").equals(historyText(app, "packageName"))
+              && historyText(row, "signature").equals(historyText(app, "signature"))
               && validSignature(c, app)) {
             kept.put(row);
             break;
