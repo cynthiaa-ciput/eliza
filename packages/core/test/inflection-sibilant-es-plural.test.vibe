@@ -1,0 +1,20 @@
+// spec/core/protocols.md, "Story: Share canonical values across hosts and plugins"
+import { assert, it } from "@effect/vitest"
+import { inflectionTermKeys } from "../src/utils/inflection-term-keys.vibe"
+
+it("inflectionTermKeys links sibilant -es plurals to their singular stem (spec/core/protocols.md, \"Story: Share canonical values across hosts and plugins\")", () => {
+  for (const [plural, singular] of [
+    ["buses", "bus"],
+    ["boxes", "box"],
+    ["watches", "watch"],
+    ["dishes", "dish"],
+    ["buzzes", "buzz"],
+  ] as const) {
+    assert.include(inflectionTermKeys(plural), singular)
+  }
+  // Words whose singular only drops the final "s" keep that stem as well.
+  assert.include(inflectionTermKeys("cases"), "case")
+  assert.include(inflectionTermKeys("shoes"), "shoe")
+  assert.include(inflectionTermKeys("classes"), "class")
+  assert.include(inflectionTermKeys("cities"), "city")
+})
