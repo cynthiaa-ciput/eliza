@@ -133,11 +133,16 @@ final class CardEditor implements Application.ActivityLifecycleCallbacks {
     surface = PasswordSurfaces.open();
   }
 
+  /** A stored field as editor text: an explicit JSON null is empty, not the word "null". */
+  static String text(JSONObject entry, String field) {
+    return entry.isNull(field) ? "" : entry.optString(field, "");
+  }
+
   private void show(JSONObject entry) throws Exception {
     revision = entry.optLong("revision", 0);
     label.setText(entry.getString("label"));
     cardNumber.setText("");
-    keepHint.setText(owner.getString(R.string.eliza_passwords_card_editor_keep_number, entry.optString("last4", "")));
+    keepHint.setText(owner.getString(R.string.eliza_passwords_card_editor_keep_number, text(entry, "last4")));
     keepHint.setVisibility(View.VISIBLE);
     cardholderName.setText(entry.optString("cardholderName", ""));
     expiryMonth.setText(String.valueOf(entry.getInt("expiryMonth")));
@@ -145,10 +150,10 @@ final class CardEditor implements Application.ActivityLifecycleCallbacks {
     expiredHint.setVisibility(PaymentCardRecords.expired(entry.getInt("expiryMonth"), entry.getInt("expiryYear"), YearMonth.now()) ? View.VISIBLE : View.GONE);
     if (cvv != null) cvv.setText("");
     billingZip.setText(entry.optString("billingZip", ""));
-    billingAddress.setText(entry.optString("billingAddress", ""));
-    billingCity.setText(entry.optString("billingCity", ""));
-    billingRegion.setText(entry.optString("billingRegion", ""));
-    billingCountry.setText(entry.optString("billingCountry", ""));
+    billingAddress.setText(text(entry, "billingAddress"));
+    billingCity.setText(text(entry, "billingCity"));
+    billingRegion.setText(text(entry, "billingRegion"));
+    billingCountry.setText(text(entry, "billingCountry"));
   }
 
   private void submit() {
