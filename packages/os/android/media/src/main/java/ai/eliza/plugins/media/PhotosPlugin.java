@@ -33,6 +33,15 @@ import java.util.concurrent.RejectedExecutionException;
  * favorite, permanent removal) go through the native review, never a URI-only request.
  */
 public abstract class PhotosPlugin extends PermittedPhotosPlugin {
+  /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+  static String nullableCallString(org.json.JSONObject data, String key) {
+    Object value = data.opt(key);
+    return value instanceof String ? (String) value : null;
+  }
+  static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+    String value = nullableCallString(data, key);
+    return value == null ? fallback : value;
+  }
   /** The host's installed media names: preference files, MediaStore folders and name prefixes. */
   protected abstract OwnedMediaConfig mediaConfig();
 
@@ -102,7 +111,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   public void beginEdit(PluginCall call) {
     submitRead(call, () -> {
       try {
-        return edits.begin(call.getString("id"), call.getString("revision"));
+        return edits.begin(nullableCallString(call.getData(), "id"), nullableCallString(call.getData(), "revision"));
       } catch (Exception e) {
         call.reject(e.getMessage() == null ? "Photo editor unavailable" : e.getMessage());
         return null;
@@ -114,8 +123,8 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   public void previewEdit(PluginCall call) {
     submitRead(call, () -> {
       try {
-        return edits.preview(call.getString("sessionId"), call.getInt("rotation", 0),
-            crop(call), call.getString("filter", "none"));
+        return edits.preview(nullableCallString(call.getData(), "sessionId"), call.getInt("rotation", 0),
+            crop(call), nullableCallString(call.getData(), "filter", "none"));
       } catch (Exception e) {
         call.reject(e.getMessage() == null ? "Preview unavailable" : e.getMessage());
         return null;
@@ -133,10 +142,10 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
     boolean replace = Boolean.TRUE.equals(call.getBoolean("replace", false));
     submit(call, () -> {
       try {
-        String token = call.getString("sessionId");
+        String token = nullableCallString(call.getData(), "sessionId");
         int rotation = call.getInt("rotation", 0);
         PhotoCrop crop = crop(call);
-        String filter = call.getString("filter", "none");
+        String filter = nullableCallString(call.getData(), "filter", "none");
         if (!replace) {
           call.resolve(edits.save(token, rotation, crop, filter));
           return;
@@ -185,9 +194,9 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
 
   @PluginMethod
   public void editResult(PluginCall call) {
-    if (VideoCopyEdits.isVideoOperation(call.getString("operationId"))) {
+    if (VideoCopyEdits.isVideoOperation(nullableCallString(call.getData(), "operationId"))) {
       try {
-        videoCopies().result(call.getString("operationId"), call);
+        videoCopies().result(nullableCallString(call.getData(), "operationId"), call);
       } catch (Exception unavailable) {
         call.reject("Saved-copy outcome could not be confirmed");
       }
@@ -195,7 +204,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
     }
     submit(call, () -> {
       try {
-        call.resolve(edits.result(call.getString("operationId")));
+        call.resolve(edits.result(nullableCallString(call.getData(), "operationId")));
       } catch (Exception e) {
         call.reject("Saved-copy outcome could not be confirmed");
       }
@@ -204,7 +213,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
 
   @PluginMethod
   public void cancelEdit(PluginCall call) {
-    edits.cancel(call.getString("sessionId"));
+    edits.cancel(nullableCallString(call.getData(), "sessionId"));
     submit(call, () -> {
       edits.releaseCancelled();
       call.resolve();
@@ -273,7 +282,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   @PluginMethod
   public void beginVideoEdit(PluginCall call) {
     try {
-      videoCopies().begin(call.getString("id"), call.getString("revision"), call);
+      videoCopies().begin(nullableCallString(call.getData(), "id"), nullableCallString(call.getData(), "revision"), call);
     } catch (Exception unavailable) {
       call.reject("Video editor is unavailable. Original unchanged.");
     }
@@ -282,7 +291,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   @PluginMethod
   public void saveVideoEdit(PluginCall call) {
     try {
-      videoCopies().save(call.getString("sessionId"), call.getDouble("start", Double.NaN),
+      videoCopies().save(nullableCallString(call.getData(), "sessionId"), call.getDouble("start", Double.NaN),
           call.getDouble("end", Double.NaN), call.getInt("rotation", -1), call.getBoolean("crop", false), call);
     } catch (Exception unavailable) {
       call.reject("Video edit could not start. Original unchanged.");
@@ -291,7 +300,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
 
   @PluginMethod
   public void cancelVideoEdit(PluginCall call) {
-    if (videoCopies != null) videoCopies.cancel(call.getString("sessionId"));
+    if (videoCopies != null) videoCopies.cancel(nullableCallString(call.getData(), "sessionId"));
     call.resolve();
   }
 
@@ -299,7 +308,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   @PluginMethod
   public void reviewRemovedVideoCopy(PluginCall call) {
     try {
-      videoCopies().reviewRemovedCopy(call.getString("operationId"), call);
+      videoCopies().reviewRemovedCopy(nullableCallString(call.getData(), "operationId"), call);
     } catch (Exception unavailable) {
       call.reject("Video copy review could not be confirmed");
     }
@@ -314,21 +323,21 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
           call.reject("Android trash requires Android 11 or later");
           return null;
         }
-        String album = call.getString("album", "");
+        String album = nullableCallString(call.getData(), "album", "");
         if (PhotoLibraryAccess.customAlbum(album))
-          return albums.list(album.substring(7), call.getString("before", ""));
+          return albums.list(album.substring(7), nullableCallString(call.getData(), "before", ""));
         // A caller that needs fewer rows (Camera's last-capture tile reads one) asks for a smaller page.
         int limit = Math.max(1, Math.min(OwnedMediaLibrary.PAGE, call.getInt("limit", OwnedMediaLibrary.PAGE)));
         boolean thumbnails = call.getBoolean("thumbnails", true);
         String[] listing = PhotoLibraryAccess.permittedListing(album, trashed);
         if (PhotoLibraryAccess.readable(permitted.access()))
-          return permitted.list(call.getString("before", ""), "", listing[0], thumbnails, listing[1],
+          return permitted.list(nullableCallString(call.getData(), "before", ""), "", listing[0], thumbnails, listing[1],
               0, Long.MAX_VALUE, limit);
         if (album.equals("favorites") && Build.VERSION.SDK_INT < PhotoLibraryAccess.TRASH_SDK) {
           call.reject("Favorites require Android 11 or later");
           return null;
         }
-        return owned.list(call.getString("before", ""), trashed, album, limit, thumbnails);
+        return owned.list(nullableCallString(call.getData(), "before", ""), trashed, album, limit, thumbnails);
       } catch (Exception failure) {
         call.reject("Saved media could not be loaded");
         return null;
@@ -375,9 +384,9 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
     submitRead(call, () -> {
       try {
         boolean trashed = Boolean.TRUE.equals(call.getBoolean("includeTrashed", false));
-        String key = call.getString("id", "");
+        String key = nullableCallString(call.getData(), "id", "");
         if (PhotoLibraryAccess.permitted(key)) {
-          JSObject result = permitted.read(key, call.getString("revision"), true, trashed);
+          JSObject result = permitted.read(key, nullableCallString(call.getData(), "revision"), true, trashed);
           MediaLibraryKey media = MediaLibraryKey.parse(key);
           String revision = result.getString("revision");
           if (media.video)
@@ -409,7 +418,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   public void keepCapture(PluginCall call) {
     submit(call, () -> {
       try {
-        OwnedCaptures.Result result = captures.keep(call.getString("operationId", ""), call.getString("dataBase64", ""));
+        OwnedCaptures.Result result = captures.keep(nullableCallString(call.getData(), "operationId", ""), nullableCallString(call.getData(), "dataBase64", ""));
         JSObject out = new JSObject();
         out.put("status", result.saved ? "saved" : "failed");
         if (result.id != null) out.put("id", result.id);
@@ -427,7 +436,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   public void share(PluginCall call) {
     submit(call, () -> {
       try {
-        String key = call.getString("id", "");
+        String key = nullableCallString(call.getData(), "id", "");
         if (PhotoLibraryAccess.permitted(key)) {
           call.resolve(SelectedDocuments.shareUri(getActivity(), permittedShareUri(call)));
           return;
@@ -501,12 +510,12 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
       try {
         Boolean desired = call.getBoolean(favorite ? "favorite" : "trashed");
         if (desired == null) throw new IllegalArgumentException();
-        String key = call.getString("id", "");
+        String key = nullableCallString(call.getData(), "id", "");
         if (PhotoLibraryAccess.permitted(key)) {
-          mediaReview.request(call, List.of(key), List.of(call.getString("revision")), favorite, desired, false);
+          mediaReview.request(call, List.of(key), List.of(nullableCallString(call.getData(), "revision")), favorite, desired, false);
           return;
         }
-        call.resolve(owned.changeFlag(call.getString("id"), call.getString("revision"), favorite, desired));
+        call.resolve(owned.changeFlag(nullableCallString(call.getData(), "id"), nullableCallString(call.getData(), "revision"), favorite, desired));
       } catch (Exception failure) {
         call.reject("This media changed or could not be verified. Refresh Photos before trying again.");
       }
@@ -531,7 +540,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   public void changeMany(PluginCall call) {
     submit(call, () -> {
       try {
-        String operation = call.getString("operation", "");
+        String operation = nullableCallString(call.getData(), "operation", "");
         boolean[] change = PhotoLibraryAccess.batchChange(operation);
         JSArray items = call.getArray("items");
         // The owned library retains its own 20-item bound; permitted changes share one review.
@@ -589,7 +598,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
   @PluginMethod
   public void cancelDeleteTrash(PluginCall call) {
     submit(call, () -> {
-      owned.cancelDeleteTrash(call.getString("confirmation", ""));
+      owned.cancelDeleteTrash(nullableCallString(call.getData(), "confirmation", ""));
       call.resolve();
     });
   }
@@ -602,7 +611,7 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
         return;
       }
       try {
-        call.resolve(owned.deletePreparedTrash(call.getString("confirmation", ""), () -> destroyed()));
+        call.resolve(owned.deletePreparedTrash(nullableCallString(call.getData(), "confirmation", ""), () -> destroyed()));
       } catch (IllegalStateException expired) {
         call.reject("Delete confirmation expired. Review trash again.");
       }
@@ -637,9 +646,9 @@ public abstract class PhotosPlugin extends PermittedPhotosPlugin {
         return;
       }
       try {
-        call.resolve(albums.change(call.getString("operation", ""), call.getString("id", ""),
-            call.getString("revision"), call.getString("name"), call.getString("mediaId", ""),
-            call.getString("mediaRevision"), () -> destroyed()));
+        call.resolve(albums.change(nullableCallString(call.getData(), "operation", ""), nullableCallString(call.getData(), "id", ""),
+            nullableCallString(call.getData(), "revision"), nullableCallString(call.getData(), "name"), nullableCallString(call.getData(), "mediaId", ""),
+            nullableCallString(call.getData(), "mediaRevision"), () -> destroyed()));
       } catch (IllegalArgumentException failure) {
         call.reject(failure.getMessage());
       } catch (Exception failure) {
