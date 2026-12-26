@@ -120,17 +120,22 @@ public final class KnownSecretRedactor {
     return compile(secrets);
   }
 
+  /** A vault secret field: an explicit JSON null is no secret, not the word "null" to redact. */
+  static String secretField(JSONObject entry, String key) {
+    return entry.isNull(key) ? "" : entry.optString(key, "");
+  }
+
   public static void extractPasswordVaultSecrets(JSONArray entries, List<String> out) {
     if (entries == null || out == null) return;
     for (int i = 0; i < entries.length(); i++) {
       JSONObject entry = entries.optJSONObject(i);
       if (entry == null) continue;
-      collectIfNonEmpty(entry.optString("password", ""), out);
-      collectIfNonEmpty(entry.optString("totp", ""), out);
-      collectIfNonEmpty(entry.optString("otpSecret", ""), out);
-      collectIfNonEmpty(entry.optString("secret", ""), out);
-      collectIfNonEmpty(entry.optString("apiKey", ""), out);
-      collectNoteSecrets(entry.optString("notes", ""), out);
+      collectIfNonEmpty(secretField(entry, "password"), out);
+      collectIfNonEmpty(secretField(entry, "totp"), out);
+      collectIfNonEmpty(secretField(entry, "otpSecret"), out);
+      collectIfNonEmpty(secretField(entry, "secret"), out);
+      collectIfNonEmpty(secretField(entry, "apiKey"), out);
+      collectNoteSecrets(secretField(entry, "notes"), out);
       collectArraySecrets(entry.optJSONArray("recoveryCodes"), out);
       collectArraySecrets(entry.optJSONArray("apiKeys"), out);
       collectExtraSecrets(entry.opt("extraSecrets"), out);
@@ -142,12 +147,12 @@ public final class KnownSecretRedactor {
     for (int i = 0; i < entries.length(); i++) {
       JSONObject entry = entries.optJSONObject(i);
       if (entry == null) continue;
-      collectIfNonEmpty(entry.optString("cardNumber", ""), out);
-      collectIfNonEmpty(entry.optString("pan", ""), out);
-      collectIfNonEmpty(entry.optString("cvv", ""), out);
-      collectIfNonEmpty(entry.optString("cvc", ""), out);
-      collectIfNonEmpty(entry.optString("pin", ""), out);
-      collectNoteSecrets(entry.optString("notes", ""), out);
+      collectIfNonEmpty(secretField(entry, "cardNumber"), out);
+      collectIfNonEmpty(secretField(entry, "pan"), out);
+      collectIfNonEmpty(secretField(entry, "cvv"), out);
+      collectIfNonEmpty(secretField(entry, "cvc"), out);
+      collectIfNonEmpty(secretField(entry, "pin"), out);
+      collectNoteSecrets(secretField(entry, "notes"), out);
       collectArraySecrets(entry.optJSONArray("recoveryCodes"), out);
       collectArraySecrets(entry.optJSONArray("apiKeys"), out);
       collectExtraSecrets(entry.opt("extraSecrets"), out);
@@ -173,7 +178,7 @@ public final class KnownSecretRedactor {
   private static void collectArraySecrets(JSONArray array, List<String> out) {
     if (array == null) return;
     for (int i = 0; i < array.length(); i++) {
-      String value = array.optString(i, "");
+      String value = array.isNull(i) ? "" : array.optString(i, "");
       if (value != null) collectIfNonEmpty(value.trim(), out);
     }
   }
