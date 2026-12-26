@@ -158,7 +158,7 @@ public final class PaymentCardRecords {
   public static List<String> bindings(JSONObject record) throws JSONException {
     List<String> facets = new ArrayList<>();
     JSONArray stored = record.optJSONArray("bindings");
-    if (stored != null) for (int i = 0; i < stored.length(); i++) facets.add(stored.getString(i));
+    if (stored != null) for (int i = 0; i < stored.length(); i++) if (!stored.isNull(i)) facets.add(stored.getString(i));
     return facets;
   }
 
