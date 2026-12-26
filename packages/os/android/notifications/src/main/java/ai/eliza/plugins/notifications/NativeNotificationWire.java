@@ -35,10 +35,16 @@ public final class NativeNotificationWire {
         boolean ended = removed || (notice.has("readAt") && !notice.isNull("readAt"));
         String id = notice.getString("id");
         if (!id.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) throw new IllegalArgumentException("Invalid notification id");
-        String epoch = notice.optString("nativeEpoch", null);
+        String epoch = epochOf(notice);
         if (epoch != null && !epoch.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) throw new IllegalArgumentException("Invalid notification epoch");
         return ended && (epoch != null || removed)
             ? new Withdrawal(id.toLowerCase(java.util.Locale.ROOT), epoch == null ? null : epoch.toLowerCase(java.util.Locale.ROOT)) : null;
+    }
+
+    /** A withdrawal epoch; an explicit JSON null is no epoch like an absent field, not the word "null" failing epoch validation. */
+    static String epochOf(JSONObject notice) {
+        Object value = notice.opt("nativeEpoch");
+        return value instanceof String epoch ? epoch : null;
     }
 
     static long sequence(JSONObject object, String field, boolean zero) throws Exception {
