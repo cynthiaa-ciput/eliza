@@ -151,6 +151,10 @@ internal fun supportsIsolatedRenderer(
 internal fun supportsIsolatedStorage(multiProfileFeatureSupported: Boolean): Boolean =
     multiProfileFeatureSupported
 
+/** An explicit null desiredId is no surface id, never a surface named "null". */
+internal fun desiredSurfaceId(desired: JSONArray, index: Int): String =
+    if (desired.isNull(index)) "" else desired.optString(index, "")
+
 @CapacitorPlugin(name = "ElizaSurfaceManager")
 class ElizaSurfaceManagerPlugin : Plugin() {
     private var helperEntry: BrowserHelperEntry? = null
@@ -3136,7 +3140,7 @@ class ElizaSurfaceManagerPlugin : Plugin() {
         }
         val desiredIds = HashSet<String>()
         for (index in 0 until desiredArray.length()) {
-            val id = desiredArray.optString(index, "")
+            val id = desiredSurfaceId(desiredArray, index)
             if (id.isBlank()) {
                 call.reject("reconcileOwner desiredIds must contain strings")
                 return
