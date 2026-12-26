@@ -13,6 +13,8 @@ import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import java.util.UUID
 import java.util.concurrent.Executors
+import org.json.JSONException
+import org.json.JSONObject
 
 @CapacitorPlugin(
     name = "ElizaLocation",
@@ -83,9 +85,17 @@ class LocationPlugin : Plugin() {
         requests[key] = call to request
     }
 
+    companion object {
+        /** The watch to clear; an explicit JSON null is no watch, like an absent field. */
+        internal fun watchIdOrNull(data: JSONObject?): String? {
+            if (data == null || data.isNull("watchId")) return null
+            return try { data.getString("watchId") } catch (invalid: JSONException) { null }
+        }
+    }
+
     @PluginMethod
     fun clearWatch(call: PluginCall) = runLocationCall(call) {
-        val watchId = call.getString("watchId")
+        val watchId = watchIdOrNull(call.data)
         require(!watchId.isNullOrBlank()) { "Missing watchId" }
         watches.remove(watchId)?.cancel()
         call.resolve()
