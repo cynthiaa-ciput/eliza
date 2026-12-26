@@ -19,44 +19,54 @@ public final class SelectedDocumentCalls {
 
   private static final String UNAVAILABLE = "Saved document access is unavailable";
 
+  /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+  static String nullableCallString(org.json.JSONObject data, String key) {
+    Object value = data.opt(key);
+    return value instanceof String ? (String) value : null;
+  }
+  static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+    String value = nullableCallString(data, key);
+    return value == null ? fallback : value;
+  }
+
   public static void restore(PluginCall call, Supplier<SelectedDocuments> documents) {
     resolve(call, UNAVAILABLE, () -> documents.get().restore());
   }
 
   public static void describe(PluginCall call, Supplier<SelectedDocuments> documents) {
     resolve(call, UNAVAILABLE,
-        () -> documents.get().describeSelected(call.getString("selectionId")));
+        () -> documents.get().describeSelected(nullableCallString(call.getData(), "selectionId")));
   }
 
   public static void rename(PluginCall call, Supplier<SelectedDocuments> documents) {
     resolve(call, UNAVAILABLE,
-        () -> documents.get().rename(call.getString("selectionId"), call.getString("name")));
+        () -> documents.get().rename(nullableCallString(call.getData(), "selectionId"), nullableCallString(call.getData(), "name")));
   }
 
   public static void pdf(PluginCall call, Supplier<SelectedDocuments> documents) {
     resolve(call, UNAVAILABLE,
-        () -> documents.get().pdf(call.getString("selectionId"), call.getInt("page", 0)));
+        () -> documents.get().pdf(nullableCallString(call.getData(), "selectionId"), call.getInt("page", 0)));
   }
 
   public static void read(PluginCall call, Supplier<SelectedDocuments> documents) {
-    resolve(call, UNAVAILABLE, () -> documents.get().read(call.getString("selectionId")));
+    resolve(call, UNAVAILABLE, () -> documents.get().read(nullableCallString(call.getData(), "selectionId")));
   }
 
   public static void open(PluginCall call, Supplier<SelectedDocuments> documents,
       Activity activity) {
     resolve(call, UNAVAILABLE,
-        () -> documents.get().open(activity, call.getString("selectionId")));
+        () -> documents.get().open(activity, nullableCallString(call.getData(), "selectionId")));
   }
 
   public static void share(PluginCall call, Supplier<SelectedDocuments> documents,
       Activity activity) {
     resolve(call, UNAVAILABLE,
-        () -> documents.get().share(activity, call.getString("selectionId")));
+        () -> documents.get().share(activity, nullableCallString(call.getData(), "selectionId")));
   }
 
   public static void forget(PluginCall call, Supplier<SelectedDocuments> documents) {
     try {
-      documents.get().forget(call.getString("selectionId"));
+      documents.get().forget(nullableCallString(call.getData(), "selectionId"));
       call.resolve();
     } catch (RuntimeException error) {
       call.reject("Document access could not be released");
