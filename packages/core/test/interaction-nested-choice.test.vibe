@@ -1,0 +1,29 @@
+// spec/core/messaging.md, "Story: Dispatch through a selected connector account"
+import { assert, it } from "@effect/vitest"
+import { parseInteractionBlocks } from "../src/messaging/interaction-parse.vibe"
+
+it('parseInteractionBlocks keeps the outer choice when a choice is nested inside it instead of orphaning its markup (spec/core/messaging.md, "Story: Dispatch through a selected connector account")', () => {
+  const nested = [
+    "[CHOICE:a]",
+    "x=Yes",
+    "[CHOICE:b]",
+    "y=No",
+    "[/CHOICE]",
+    "[/CHOICE]",
+  ].join("\n")
+  const parsed = parseInteractionBlocks(nested)
+  assert.strictEqual(parsed.cleanedText, "")
+  assert.strictEqual(parsed.blocks.length, 1)
+  const block = parsed.blocks[0]
+  assert.strictEqual(block?.kind, "choice")
+  if (block?.kind === "choice") {
+    assert.strictEqual(block.scope, "a")
+    assert.deepStrictEqual(block.options, [
+      { value: "x", label: "Yes" },
+      { value: "y", label: "No" },
+    ])
+  }
+  const plain = parseInteractionBlocks("[CHOICE:a]\nx=Yes\n[/CHOICE]")
+  assert.strictEqual(plain.cleanedText, "")
+  assert.strictEqual(plain.blocks.length, 1)
+})

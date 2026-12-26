@@ -262,7 +262,7 @@ function isValidOpeningMarker(marker: ParsedMarker): boolean {
 
 function scanRawInteractionRegions(text: string): RawInteractionRegion[] {
   const regions: RawInteractionRegion[] = []
-  const active = new Map<MarkerKind, ActiveMarker>()
+  const active = new Map<MarkerKind, ActiveMarker[]>()
   const lines = sourceLines(text)
   let lineIndex = 0
   let cursor = 0
@@ -300,14 +300,18 @@ function scanRawInteractionRegions(text: string): RawInteractionRegion[] {
         if (text[bodyStart] !== "\n") continue
         bodyStart += 1
       }
-      active.set(marker.kind, { start, bodyStart, marker })
+      const stack = active.get(marker.kind) ?? []
+      stack.push({ start, bodyStart, marker })
+      active.set(marker.kind, stack)
       continue
     }
     if (marker.rest !== "") continue
-    const opening = active.get(marker.kind)
+    const stack = active.get(marker.kind)
+    const opening = stack?.[stack.length - 1]
     if (!opening) continue
     if (marker.kind !== "TASK" && text[start - 1] !== "\n") continue
-    active.delete(marker.kind)
+    stack?.pop()
+    if (stack?.length === 0) active.delete(marker.kind)
     let bodyEnd = start
     if (marker.kind !== "TASK" && text[bodyEnd - 1] === "\n") {
       bodyEnd -= 1
