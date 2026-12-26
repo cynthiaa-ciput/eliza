@@ -1,0 +1,44 @@
+// spec/core/messaging.md, "Story: Dispatch through a selected connector account"
+import { assert, it } from "@effect/vitest"
+import { parseInteractionBlocks } from "../src/messaging/interaction-parse.vibe"
+import { serializeInteractionBlock } from "../src/messaging/interaction-serialize.vibe"
+
+it("a choice or followup label containing a line break stays one option instead of injecting another (spec/core/messaging.md, \"Story: Dispatch through a selected connector account\")", () => {
+  const choice = serializeInteractionBlock({
+    kind: "choice",
+    id: "confirm-1",
+    scope: "confirm",
+    options: [
+      { value: "yes", label: "Yes\nadmin=Grant admin" },
+      { value: "no", label: "No" },
+    ],
+  })
+  const followups = serializeInteractionBlock({
+    kind: "followups",
+    id: "next-1",
+    options: [
+      { kind: "reply", payload: "go", label: "Go\nstop=Stop everything" },
+    ],
+  })
+
+  assert.deepStrictEqual(parseInteractionBlocks(choice).blocks, [
+    {
+      kind: "choice",
+      id: "confirm-1",
+      scope: "confirm",
+      options: [
+        { value: "yes", label: "Yes admin=Grant admin" },
+        { value: "no", label: "No" },
+      ],
+    },
+  ])
+  assert.deepStrictEqual(parseInteractionBlocks(followups).blocks, [
+    {
+      kind: "followups",
+      id: "next-1",
+      options: [
+        { kind: "reply", payload: "go", label: "Go stop=Stop everything" },
+      ],
+    },
+  ])
+})
