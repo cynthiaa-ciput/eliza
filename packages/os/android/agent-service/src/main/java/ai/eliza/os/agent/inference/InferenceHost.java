@@ -348,7 +348,7 @@ public final class InferenceHost {
         case SYNTHESIZE: return synthesize(request.optString("text", ""), speech);
         case TRANSCRIBE: return transcribe(request.optString("pcmBase64", ""), request.optInt("sampleRate", 0), speech);
         case CANCEL_SPEECH: return ok().put("signalled", signalCancel(null)).toString();
-        case END_OF_TURN: return endOfTurn(request.optString("transcript", ""));
+        case END_OF_TURN: return endOfTurn(transcriptText(request));
         default: return refusal("OP_REFUSED", "the operation is not offered");
       }
     } catch (Refusal refused) {
@@ -475,6 +475,12 @@ public final class InferenceHost {
         endResidentLocked();
       }
     }
+  }
+
+  /** The end-of-turn transcript; an explicit JSON null is no transcript, not the word "null". */
+  static String transcriptText(JSONObject request) {
+    Object value = request.opt("transcript");
+    return value instanceof String text ? text : "";
   }
 
   private String endOfTurn(String transcript) throws JSONException, Refusal {
