@@ -15,6 +15,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The agent's album facade over the same permission and exact-revision catalog as Photos. It uses
@@ -136,6 +138,12 @@ public abstract class DeviceLibraryPlugin extends Plugin {
     return true;
   }
 
+  /** A page field; an explicit JSON null takes the fallback, like an absent field. */
+  static String pageText(JSONObject data, String field, String fallback) {
+    if (data == null || data.isNull(field)) return fallback;
+    try { return data.getString(field); } catch (JSONException invalid) { return fallback; }
+  }
+
   @PluginMethod
   public void scope(PluginCall call) {
     call.resolve(scopeResult());
@@ -191,8 +199,8 @@ public abstract class DeviceLibraryPlugin extends Plugin {
       if (!readable(call)) return;
       try {
         lastLibrary = generations();
-        JSObject page = catalog.list(call.getString("before", ""), call.getString("query", ""),
-            call.getString("kind", "all"), call.getBoolean("thumbnails", false),
+        JSObject page = catalog.list(pageText(call.getData(), "before", ""),
+            pageText(call.getData(), "query", ""), pageText(call.getData(), "kind", "all"), call.getBoolean("thumbnails", false),
             call.getBoolean("favorites", false) ? "favorites" : "all", call.getLong("from", 0L),
             call.getLong("to", Long.MAX_VALUE), PhotoLibraryAccess.pageLimit(call.getInt("limit", PhotoLibraryAccess.PAGE)));
         JSArray rows = new JSArray();
