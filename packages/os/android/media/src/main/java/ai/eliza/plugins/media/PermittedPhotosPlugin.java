@@ -29,6 +29,15 @@ import java.util.concurrent.RejectedExecutionException;
  * the media management on top of this bridge.
  */
 public abstract class PermittedPhotosPlugin extends Plugin {
+  /** Capacitor getString delegates to JSONObject.optString, which reads an explicit JSON null as the word \"null\"; absent and explicit-null fields are both no value here. */
+  static String nullableCallString(org.json.JSONObject data, String key) {
+    Object value = data.opt(key);
+    return value instanceof String ? (String) value : null;
+  }
+  static String nullableCallString(org.json.JSONObject data, String key, String fallback) {
+    String value = nullableCallString(data, key);
+    return value == null ? fallback : value;
+  }
   /**
    * Fixed answer for a request that reached a destroyed activity. It names no cause as certain and
    * claims nothing about work the request would have led to.
@@ -242,14 +251,14 @@ public abstract class PermittedPhotosPlugin extends Plugin {
 
   @PluginMethod
   public void listPermitted(PluginCall call) {
-    submitRead(call, () -> permitted.list(call.getString("before", ""), call.getString("query", ""),
-        call.getString("kind", "all"), call.getBoolean("thumbnails", true), call.getString("filter", "all")));
+    submitRead(call, () -> permitted.list(nullableCallString(call.getData(), "before", ""), nullableCallString(call.getData(), "query", ""),
+        nullableCallString(call.getData(), "kind", "all"), call.getBoolean("thumbnails", true), nullableCallString(call.getData(), "filter", "all")));
   }
 
   /** {@code edge} bounds the preview: 64 to 2048 pixels, 1024 by default. */
   @PluginMethod
   public void readPermitted(PluginCall call) {
-    submitRead(call, () -> permitted.read(call.getString("id"), call.getString("revision"),
+    submitRead(call, () -> permitted.read(nullableCallString(call.getData(), "id"), nullableCallString(call.getData(), "revision"),
         call.getBoolean("pixels", true), false, call.getInt("edge", 1024)));
   }
 
@@ -267,9 +276,9 @@ public abstract class PermittedPhotosPlugin extends Plugin {
 
   /** The content URI of the permitted item {@code call} names, checked against its revision. */
   protected final Uri permittedShareUri(PluginCall call) throws Exception {
-    String key = call.getString("id", "");
+    String key = nullableCallString(call.getData(), "id", "");
     if (!PhotoLibraryAccess.permitted(key)) throw new IllegalArgumentException();
-    String revision = call.getString("revision");
+    String revision = nullableCallString(call.getData(), "revision");
     if (revision == null || revision.isEmpty()) throw new IllegalArgumentException();
     permitted.read(key, revision, false);
     return permitted.uri(MediaLibraryKey.parse(key));
