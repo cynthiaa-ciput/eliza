@@ -54,13 +54,15 @@ final class ReminderEnvelope {
  void commit(){requireDurable();if(transaction==null)throw new IllegalStateException("No reminder transaction");JSONObject next=transaction;String raw=encoded(next);persist(raw);value=next;transaction=null;remember(raw);}
  void save(){requireDurable();if(transaction!=null)return;String raw=encoded(value);persist(raw);remember(raw);}
  SharedPreferences records(){return new Rows();}
+ static String stringValue(JSONObject data,String k,String fallback){Object v=data.opt(k);if(v==null||v==JSONObject.NULL)return fallback;if(!(v instanceof String))throw new ClassCastException();return (String)v;}
+ static int intValue(JSONObject data,String k,int fallback){Object v=data.opt(k);if(v==null||v==JSONObject.NULL)return fallback;if(!(v instanceof Integer))throw new ClassCastException();return (Integer)v;}
  private final class Rows implements SharedPreferences {
   private JSONObject data(){try{return active().getJSONObject("records");}catch(JSONException e){throw new IllegalStateException(e);}}
   public Map<String,?> getAll(){Map<String,Object> m=new HashMap<>();JSONObject d=data();for(Iterator<String> i=d.keys();i.hasNext();){String k=i.next();m.put(k,d.opt(k));}return m;}
-  public String getString(String k,String fallback){Object v=data().opt(k);if(v==null)return fallback;if(!(v instanceof String))throw new ClassCastException();return (String)v;}
+  public String getString(String k,String fallback){return stringValue(data(),k,fallback);}
   public boolean contains(String k){return data().has(k);}
   public Set<String> getStringSet(String k,Set<String> fallback){throw new UnsupportedOperationException();}
-  public int getInt(String k,int fallback){Object v=data().opt(k);if(v==null)return fallback;if(!(v instanceof Integer))throw new ClassCastException();return (Integer)v;}
+  public int getInt(String k,int fallback){return intValue(data(),k,fallback);}
   public long getLong(String k,long fallback){throw new UnsupportedOperationException();}
   public float getFloat(String k,float fallback){throw new UnsupportedOperationException();}
   public boolean getBoolean(String k,boolean fallback){throw new UnsupportedOperationException();}
