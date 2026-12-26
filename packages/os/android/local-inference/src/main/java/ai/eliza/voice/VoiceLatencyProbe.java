@@ -195,7 +195,8 @@ public final class VoiceLatencyProbe {
  public static JSONObject record(VoiceLatencyTrials.Trial trial,JSONObject identity)throws JSONException{
   JSONObject marks=new JSONObject();
   for(int i=0;i<VoiceLatencyTrials.MARKS.length;i++)if(trial.marks[i]!=VoiceLatencyTrials.UNSET)marks.put(VoiceLatencyTrials.MARKS[i],trial.marks[i]/1e6);
-  JSONObject row=new JSONObject().put("id",identity.optString("sourceCommit","").substring(0,Math.min(12,identity.optString("sourceCommit","").length()))+"-"+processTag()+"-"+trial.sequence)
+  String sourceCommit=identity.isNull("sourceCommit")?"":identity.optString("sourceCommit","");
+  JSONObject row=new JSONObject().put("id",sourceCommit.substring(0,Math.min(12,sourceCommit.length()))+"-"+processTag()+"-"+trial.sequence)
    .put("turnId",trial.turnId).put("pipeline",trial.pipeline).put("clock","native-monotonic-ms").put("captureClock",trial.captureClock).put("cold",trial.cold).put("outcome",trial.outcome).put("identity",identity).put("marks",marks);
   if(trial.coldReason!=null)row.put("coldReason",trial.coldReason);
   if(trial.reason!=null)row.put("reason",trial.reason);
