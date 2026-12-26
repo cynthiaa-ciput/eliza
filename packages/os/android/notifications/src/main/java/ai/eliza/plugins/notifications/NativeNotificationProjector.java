@@ -69,7 +69,7 @@ public final class NativeNotificationProjector {
                 .putExtra(OWNER, owner).putExtra(TOKEN, token).putExtra("notificationId", id)
                 .putExtra("category", item.getString("category"));
         String deepLink = item.optString("deepLink", "");
-        String group = item.optString("groupKey", "");
+        String group = groupKey(item);
         String view = NativeNotificationRoute.view(deepLink, item.getString("category"), group, item.optString("source", null));
         if (view != null) tap.putExtra("deepLink", deepLink);
         if ("chat".equals(view)) {
@@ -101,6 +101,11 @@ public final class NativeNotificationProjector {
             if (!retired.commit()) throw new IOException("Replaced notification tap could not be retired");
         }
         return true;
+    }
+
+    /** An explicit null groupKey is no group, never a group named "null" retiring other notices. */
+    static String groupKey(JSONObject item) {
+        return item.isNull("groupKey") ? "" : item.optString("groupKey", "");
     }
 
     private static boolean listed(NotificationManager manager, String tag, String owner) throws InterruptedException {
