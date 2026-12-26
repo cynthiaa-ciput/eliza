@@ -1188,6 +1188,12 @@ public final class LauncherUpdateCoordinator {
     return selected;
   }
 
+  /** An offer text field; an explicit JSON null is empty, not the word "null". */
+  static String offerText(JSONObject offer, String key) {
+    Object value = offer.opt(key);
+    return value instanceof String text ? text : "";
+  }
+
   ParsedOffer parseOfferForDevice(byte[] manifestBytes, String signer) throws Exception {
     String decoded = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(manifestBytes)).toString();
     JSONTokener parser = new JSONTokener(decoded);
@@ -1196,8 +1202,8 @@ public final class LauncherUpdateCoordinator {
     JSONObject offer = selectUpdateOffer((JSONObject) document, config.variant(), signer);
     if (offer == null) return null;
     if (!config.variant().equals(offer.opt("variant")) || !signer.equals(offer.opt("signerSha256"))) return null;
-    String apkUrl = offer.optString("apkUrl", "");
-    String sha256 = offer.optString("sha256", "");
+    String apkUrl = offerText(offer, "apkUrl");
+    String sha256 = offerText(offer, "sha256");
     long sizeBytes = manifestWholeNumber(offer.opt("sizeBytes"));
     long versionCode = manifestWholeNumber(offer.opt("versionCode"));
     if (apkUrl.length() > 2048 || !LauncherUpdateUtil.isSha256Hex(sha256)

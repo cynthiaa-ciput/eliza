@@ -32,4 +32,5 @@ dependencies {
     implementation "androidx.work:work-runtime:$androidxWorkVersion"
 
     testImplementation "junit:junit:$junitVersion"
+    testImplementation 'org.json:json:20250517'
 }
