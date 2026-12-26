@@ -92,7 +92,7 @@ public final class GoogleSignIn {
     }
     if (!answer.ok()) return null;
     JSONObject body = answer.body();
-    String challengeId = body.optString("challengeId", ""), nonce = body.optString("nonce", ""), serverClientId = body.optString("serverClientId", "");
+    String challengeId = challengeId(body), nonce = body.optString("nonce", ""), serverClientId = body.optString("serverClientId", "");
     long expiresAt = SignInPolicy.challengeExpiresAt(body.opt("expiresAt"), now);
     if (challengeId.isEmpty() || challengeId.length() > 256 || !SignInPolicy.validNonce(nonce)
         || !SignInPolicy.validServerClientId(serverClientId) || expiresAt == 0) return null;
@@ -121,6 +121,12 @@ public final class GoogleSignIn {
     } catch (IOException | RuntimeException unanswered) {
       return false;
     }
+  }
+
+  /** The issued challenge id; an explicit JSON null is no challenge, not a challenge named "null". */
+  static String challengeId(JSONObject body) {
+    Object value = body.opt("challengeId");
+    return value instanceof String text ? text : "";
   }
 
   private static void put(JSONObject body, String key, String value) {
