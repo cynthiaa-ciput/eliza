@@ -29,6 +29,11 @@ import java.util.concurrent.atomic.AtomicReference
     name = "ElizaSystem",
     permissions = [Permission(alias = "camera", strings = [Manifest.permission.CAMERA])]
 )
+
+/** Capacitor getString delegates to JSONObject.getString, which reads an explicit JSON null as the word "null"; absent and explicit-null fields are both no value here. */
+internal fun nullableCallString(data: org.json.JSONObject, key: String): String? =
+    data.opt(key) as? String
+
 open class SystemPlugin : Plugin() {
     /** Host policy; defaults preserve the shared plugin's behavior. Rechecked after role UI returns. */
     protected open fun isRoleEnabled(role: String): Boolean = true
@@ -446,21 +451,21 @@ open class SystemPlugin : Plugin() {
             call.reject("Choose an installed app")
             return
         }
-        val activityName = call.getString("activityName")
+        val activityName = nullableCallString(call.data, "activityName")
         if (activityName == null) {
-            if (call.getString("user") != null) {
+            if (nullableCallString(call.data, "user") != null) {
                 call.reject("Choose an installed app")
                 return
             }
             val intent = try {
-                SystemLauncherApps.launchIntent(context, call.getString("packageName"))
+                SystemLauncherApps.launchIntent(context, nullableCallString(call.data, "packageName"))
             } catch (error: IllegalArgumentException) {
                 call.reject("Choose an installed app")
                 return
             }
             if (intent == null) {
                 // Worded as the component refusals: removed, disabled, or no openable screen.
-                val refusal = SystemLauncherApps.explain(context.packageManager, call.getString("packageName"))
+                val refusal = SystemLauncherApps.explain(context.packageManager, nullableCallString(call.data, "packageName"))
                 call.reject(refusal.message, refusal.code)
                 return
             }
@@ -468,7 +473,7 @@ open class SystemPlugin : Plugin() {
             return
         }
         val target = try {
-            SystemLauncherApps.resolve(context, call.getString("packageName"), activityName, call.getString("user"))
+            SystemLauncherApps.resolve(context, nullableCallString(call.data, "packageName"), activityName, nullableCallString(call.data, "user"))
         } catch (error: IllegalArgumentException) {
             call.reject("Choose an installed app")
             return
