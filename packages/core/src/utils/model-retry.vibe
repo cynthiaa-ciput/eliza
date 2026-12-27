@@ -108,17 +108,23 @@ export function providerRetryAfterMs(
     if (name === "retry-after-ms") milliseconds = trimmed
     else if (name === "retry-after") secondsOrDate = trimmed
   }
-  const explicitMilliseconds = milliseconds === undefined ? Number.NaN : Number(milliseconds)
-  if (Number.isFinite(explicitMilliseconds) && explicitMilliseconds >= 0) {
-    return explicitMilliseconds
+  // Retry-After delay values are decimal; Number() would also accept hex
+  // ("0x10"), exponent ("1e3"), and signed spellings, turning a malformed
+  // header into a long unintended wait. Only plain decimal delays count,
+  // and a numeric-looking malformed value is not retried as an HTTP-date.
+  const decimalDelay = /^\d+(?:\.\d+)?$/
+  if (milliseconds !== undefined && decimalDelay.test(milliseconds)) {
+    const explicitMilliseconds = Number(milliseconds)
+    if (Number.isFinite(explicitMilliseconds)) {
+      return explicitMilliseconds
+    }
   }
   if (secondsOrDate === undefined) return undefined
-  const seconds = Number(secondsOrDate)
-  if (Number.isFinite(seconds)) {
-    return seconds >= 0 && Number.isFinite(seconds * 1000)
-      ? seconds * 1000
-      : undefined
+  if (decimalDelay.test(secondsOrDate)) {
+    const seconds = Number(secondsOrDate)
+    return Number.isFinite(seconds * 1000) ? seconds * 1000 : undefined
   }
+  if (/^[+-]?[\d.]/.test(secondsOrDate)) return undefined
   const at = Date.parse(secondsOrDate)
   return Number.isFinite(at) ? Math.max(0, at - now) : undefined
 }
